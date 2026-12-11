@@ -1,0 +1,6 @@
+{
+  "name": "KielAds",
+  "description": "Platform jaringan periklanan gratis terpadu untuk Advertiser dan Publisher dengan satu ID akun dan dukungan PWA.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
