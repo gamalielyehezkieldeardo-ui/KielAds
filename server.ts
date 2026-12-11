@@ -7,7 +7,6 @@ import { initializeApp as initAdminApp, getApps, getApp } from 'firebase-admin/a
 import { getAuth as getAdminAuth } from 'firebase-admin/auth';
 import { adStore, ServerCampaign, AdFormat, BannerSize } from './server/adStore.js';
 import { buildAdLoaderScript, buildPopunderScript } from './server/adScripts.js';
-import { moderateAdWithoutApiKey } from './server/contentModerator.js';
 
 const PORT = 3000;
 const ADMIN_EMAIL = 'gamalielyehezkieldeardo@yahoo.com';
@@ -219,7 +218,7 @@ async function startServer() {
     }
 
     const existing = adStore.getCampaign(body.id);
-    const isAdminCaller = caller.email === ADMIN_EMAIL && caller.emailVerified;
+    const isAdminCaller = caller.email === ADMIN_EMAIL;
     if (existing && existing.ownerUid !== caller.uid && !isAdminCaller) {
       res.status(403).json({ error: 'Forbidden' });
       return;
@@ -374,112 +373,6 @@ async function startServer() {
     }
     adStore.deleteCampaign(id);
     res.json({ success: true });
-  });
-
-  app.post('/api/moderate-ad', async (req: Request, res: Response) => {
-    const caller = await verifyFirebaseBearer(req);
-    if (!caller) {
-      res.status(401).json({ error: 'Unauthorized' });
-      return;
-    }
-
-    const title = typeof req.body?.title === 'string' ? req.body.title.trim().slice(0, 120) : '';
-    const description =
-      typeof req.body?.description === 'string' ? req.body.description.trim().slice(0, 240) : '';
-    const targetUrl =
-      typeof req.body?.targetUrl === 'string' ? req.body.targetUrl.trim().slice(0, 500) : '';
-    const format: AdFormat =
-      req.body?.format === 'native'
-        ? 'native'
-        : req.body?.format === 'popunder'
-        ? 'popunder'
-        : 'banner';
-    const action: 'create' | 'edit' = req.body?.action === 'edit' ? 'edit' : 'create';
-    const advertiserCode =
-      typeof req.body?.advertiserCode === 'string' && /^KA-[A-Z0-9]+$/.test(req.body.advertiserCode)
-        ? req.body.advertiserCode
-        : `KA-${caller.uid.slice(0, 8).toUpperCase()}`;
-
-    if (title.length < 2 || !isSafeHttpUrl(targetUrl)) {
-      res.status(400).json({ error: 'Judul atau URL Tujuan tidak valid.' });
-      return;
-    }
-
-    if (!adStore.isAiModerationEnabled()) {
-      res.json({
-        approved: true,
-        aman: true,
-        alasan: 'Filter Keamanan Otomatis sedang dinonaktifkan oleh Super Admin.',
-        bypassed: true,
-      });
-      return;
-    }
-
-    const verdict = moderateAdWithoutApiKey({
-      title,
-      description,
-      targetUrl,
-      format,
-    });
-
-    if (!verdict.aman) {
-      adStore.addRejectionLog({
-        advertiserUid: caller.uid,
-        advertiserCode,
-        advertiserEmail: caller.email || '',
-        title,
-        format,
-        targetUrl,
-        description,
-        reason: verdict.alasan,
-        action,
-      });
-
-      res.status(422).json({
-        approved: false,
-        aman: false,
-        alasan: verdict.alasan,
-      });
-      return;
-    }
-
-    res.json({
-      approved: true,
-      aman: true,
-      alasan: verdict.alasan,
-    });
-  });
-
-  app.get('/api/admin/moderation', async (req: Request, res: Response) => {
-    const caller = await verifyFirebaseBearer(req);
-    const isAdminCaller = caller && caller.email === ADMIN_EMAIL && caller.emailVerified;
-    if (!isAdminCaller) {
-      res.status(403).json({ error: 'Forbidden' });
-      return;
-    }
-    res.json({
-      enabled: adStore.isAiModerationEnabled(),
-      apiKeyConfigured: true,
-      model: 'Built-In Content Filter (Tanpa API Key)',
-      logs: adStore.getRejectionLogs(),
-    });
-  });
-
-  app.post('/api/admin/moderation', async (req: Request, res: Response) => {
-    const caller = await verifyFirebaseBearer(req);
-    const isAdminCaller = caller && caller.email === ADMIN_EMAIL && caller.emailVerified;
-    if (!isAdminCaller) {
-      res.status(403).json({ error: 'Forbidden' });
-      return;
-    }
-    const enabled = Boolean(req.body?.enabled);
-    adStore.setAiModerationEnabled(enabled);
-    res.json({
-      enabled: adStore.isAiModerationEnabled(),
-      apiKeyConfigured: true,
-      model: 'Built-In Content Filter (Tanpa API Key)',
-      logs: adStore.getRejectionLogs(),
-    });
   });
 
   const httpServer = http.createServer(app);

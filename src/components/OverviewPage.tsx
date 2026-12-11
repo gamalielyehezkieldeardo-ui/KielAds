@@ -95,21 +95,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ onNavigate }) => {
                     </button>
                   </div>
                 </div>
-                {firebaseUser.email === 'gamalielyehezkieldeardo@yahoo.com' &&
-                  !firebaseUser.emailVerified && (
-                    <div className="text-xs text-slate-600 dark:text-slate-300 flex flex-wrap items-center gap-2">
-                      <span>Verifikasi email Anda untuk membuka tab Super Admin:</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          void sendAdminVerificationEmail().then(() => setVerifySent(true));
-                        }}
-                        className="font-semibold text-blue-700 dark:text-blue-400 hover:underline"
-                      >
-                        {verifySent ? 'Email Verifikasi Terkirim' : 'Kirim Email Verifikasi'}
-                      </button>
-                    </div>
-                  )}
+
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-3">

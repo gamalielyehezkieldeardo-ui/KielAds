@@ -54,27 +54,6 @@ export interface AdEventLog {
   timestamp: string;
 }
 
-export interface RejectionLog {
-  id: string;
-  advertiserUid: string;
-  advertiserCode: string;
-  advertiserEmail: string;
-  title: string;
-  format: AdFormat;
-  targetUrl: string;
-  description: string;
-  reason: string;
-  action: 'create' | 'edit';
-  timestamp: string;
-}
-
-export interface AdminModerationState {
-  enabled: boolean;
-  apiKeyConfigured: boolean;
-  model: string;
-  logs: RejectionLog[];
-}
-
 export interface ServerMetricsSnapshot {
   metrics: Record<string, CampaignMetric>;
   publisherStats: Record<string, PublisherStat>;
@@ -84,7 +63,5 @@ export interface ServerMetricsSnapshot {
     totalClicks: number;
     activeCampaignCount: number;
     totalCampaignCount: number;
-    aiModerationEnabled?: boolean;
-    rejectionCount?: number;
   };
 }

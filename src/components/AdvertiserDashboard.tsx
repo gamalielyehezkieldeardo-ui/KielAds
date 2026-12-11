@@ -8,7 +8,6 @@ import {
   Play,
   Plus,
   Search,
-  ShieldCheck,
   Sparkles,
   Trash2,
   X,
@@ -160,8 +159,6 @@ export const AdvertiserDashboard: React.FC = () => {
     );
   }
 
-  const aiModerationActive = serverSnapshot.globalStats.aiModerationEnabled !== false;
-
   const handleFormatChange = (next: AdFormat) => {
     setFormat(next);
     setFormError(null);
@@ -203,7 +200,7 @@ export const AdvertiserDashboard: React.FC = () => {
 
     setSubmitting(true);
     try {
-      const reason = await createCampaign({
+      await createCampaign({
         title,
         format,
         targetUrl,
@@ -215,7 +212,7 @@ export const AdvertiserDashboard: React.FC = () => {
       setTargetUrl('');
       setImageUrl('');
       setDescription('');
-      setFormSuccess(`Kampanye langsung Aktif dan tayang. (${reason})`);
+      setFormSuccess('Kampanye langsung Aktif dan tayang.');
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Gagal menerbitkan kampanye.');
     } finally {
@@ -254,7 +251,7 @@ export const AdvertiserDashboard: React.FC = () => {
 
     setEditSubmitting(true);
     try {
-      const reason = await updateCampaign(editingCampaign, {
+      await updateCampaign(editingCampaign, {
         title: editTitle,
         format: editFormat,
         targetUrl: editTargetUrl,
@@ -264,7 +261,7 @@ export const AdvertiserDashboard: React.FC = () => {
           editFormat === 'banner' ? editBannerSize : editFormat === 'popunder' ? 'popunder' : 'native',
       });
       setEditingCampaign(null);
-      setFormSuccess(`Perubahan kampanye lolos pemeriksaan keamanan dan disimpan. (${reason})`);
+      setFormSuccess('Perubahan kampanye berhasil disimpan.');
     } catch (err) {
       setEditError(err instanceof Error ? err.message : 'Gagal menyimpan perubahan.');
     } finally {
@@ -279,7 +276,7 @@ export const AdvertiserDashboard: React.FC = () => {
     try {
       await seedSampleCampaigns();
       setFormSuccess(
-        '3 kampanye contoh (Banner Standar, Native Banner & Popunder) lolos pemeriksaan dan aktif.'
+        '3 kampanye contoh (Banner Standar, Native Banner & Popunder) berhasil dibuat dan aktif.'
       );
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Gagal membuat contoh kampanye.');
@@ -309,13 +306,8 @@ export const AdvertiserDashboard: React.FC = () => {
             Kelola Kampanye Iklan Gratis
           </h1>
         </div>
-        <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-          <ShieldCheck className="w-4 h-4 text-blue-700 dark:text-blue-400 shrink-0" />
-          <span>
-            {aiModerationActive
-              ? 'Filter Keamanan Otomatis Aktif (Tanpa API Key)'
-              : 'Filter Keamanan Otomatis Nonaktif (Kebijakan Admin)'}
-          </span>
+        <div className="text-xs text-slate-600 dark:text-slate-300">
+          Instant Approval · Tanpa Deposit
         </div>
       </div>
 
@@ -355,8 +347,7 @@ export const AdvertiserDashboard: React.FC = () => {
             Buat Kampanye Baru
           </h2>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Gratis tanpa deposit. Iklan diperiksa otomatis oleh sistem filter bawaan agar bebas
-            judi, konten dewasa, penipuan, dan malware.
+            Gratis tanpa deposit. Iklan langsung aktif dan tayang setelah diterbitkan.
           </p>
 
           {/* Format Selector Tabs (Banner, Native Banner & Popunder) */}
@@ -545,7 +536,7 @@ export const AdvertiserDashboard: React.FC = () => {
               className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60 transition-colors min-h-[44px]"
             >
               <Plus className="w-4 h-4" />
-              <span>{submitting ? 'Memeriksa Keamanan...' : 'Terbitkan Iklan'}</span>
+              <span>{submitting ? 'Menerbitkan...' : 'Terbitkan Iklan'}</span>
             </button>
           </form>
         </section>
@@ -615,7 +606,7 @@ export const AdvertiserDashboard: React.FC = () => {
                     className="mt-4 inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-4 py-2 text-xs font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors min-h-[40px]"
                   >
                     <Sparkles className="w-3.5 h-3.5 text-blue-700" />
-                    <span>{seeding ? 'Memeriksa & Membuat...' : 'Isi 3 Contoh Kampanye Aktif'}</span>
+                    <span>{seeding ? 'Membuat...' : 'Isi 3 Contoh Kampanye Aktif'}</span>
                   </button>
                 )}
               </div>
@@ -732,7 +723,7 @@ export const AdvertiserDashboard: React.FC = () => {
               </button>
             </div>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Setiap perubahan kampanye akan diperiksa ulang secara otomatis sebelum diterbitkan.
+              Perubahan kampanye langsung diterapkan ke jaringan iklan aktif.
             </p>
 
             <form onSubmit={handleEditSubmit} className="mt-5 space-y-4">
@@ -857,7 +848,7 @@ export const AdvertiserDashboard: React.FC = () => {
                   disabled={editSubmitting}
                   className="rounded-lg bg-blue-700 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-60"
                 >
-                  {editSubmitting ? 'Memeriksa Keamanan...' : 'Simpan Perubahan'}
+                  {editSubmitting ? 'Menyimpan...' : 'Simpan Perubahan'}
                 </button>
               </div>
             </form>

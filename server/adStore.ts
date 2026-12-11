@@ -42,27 +42,11 @@ export interface AdEventLog {
   timestamp: string;
 }
 
-export interface RejectionLog {
-  id: string;
-  advertiserUid: string;
-  advertiserCode: string;
-  advertiserEmail: string;
-  title: string;
-  format: AdFormat;
-  targetUrl: string;
-  description: string;
-  reason: string;
-  action: 'create' | 'edit';
-  timestamp: string;
-}
-
 interface AdStoreData {
   campaigns: Record<string, ServerCampaign>;
   metrics: Record<string, CampaignMetric>;
   publisherStats: Record<string, PublisherStat>;
   recentEvents: AdEventLog[];
-  rejectionLogs: RejectionLog[];
-  aiModerationEnabled: boolean;
 }
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
@@ -74,8 +58,6 @@ class AdStore extends EventEmitter {
     metrics: {},
     publisherStats: {},
     recentEvents: [],
-    rejectionLogs: [],
-    aiModerationEnabled: true,
   };
   private saveTimer: NodeJS.Timeout | null = null;
   private hydrated = false;
@@ -126,9 +108,6 @@ class AdStore extends EventEmitter {
                 .filter((ev) => ev && (ev.format === 'banner' || ev.format === 'native' || ev.format === 'popunder'))
                 .slice(0, 50)
             : [],
-          rejectionLogs: Array.isArray(parsed.rejectionLogs) ? parsed.rejectionLogs.slice(0, 100) : [],
-          aiModerationEnabled:
-            typeof parsed.aiModerationEnabled === 'boolean' ? parsed.aiModerationEnabled : true,
         };
       }
     } catch (err) {
@@ -238,35 +217,6 @@ class AdStore extends EventEmitter {
     } catch (err) {
       console.warn('Firestore warm hydration skipped:', err instanceof Error ? err.message : String(err));
     }
-  }
-
-  public isAiModerationEnabled(): boolean {
-    return this.data.aiModerationEnabled;
-  }
-
-  public setAiModerationEnabled(enabled: boolean) {
-    this.data.aiModerationEnabled = Boolean(enabled);
-    this.scheduleSave();
-    this.emit('update', this.getSnapshot());
-  }
-
-  public addRejectionLog(entry: Omit<RejectionLog, 'id' | 'timestamp'>): RejectionLog {
-    const log: RejectionLog = {
-      ...entry,
-      id: `rej_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
-      timestamp: new Date().toISOString(),
-    };
-    this.data.rejectionLogs.unshift(log);
-    if (this.data.rejectionLogs.length > 100) {
-      this.data.rejectionLogs = this.data.rejectionLogs.slice(0, 100);
-    }
-    this.scheduleSave();
-    this.emit('update', this.getSnapshot());
-    return log;
-  }
-
-  public getRejectionLogs(): RejectionLog[] {
-    return this.data.rejectionLogs;
   }
 
   public upsertCampaign(campaign: ServerCampaign) {
@@ -413,8 +363,6 @@ class AdStore extends EventEmitter {
         totalClicks,
         activeCampaignCount,
         totalCampaignCount: Object.keys(this.data.campaigns).length,
-        aiModerationEnabled: this.data.aiModerationEnabled,
-        rejectionCount: this.data.rejectionLogs.length,
       },
     };
   }

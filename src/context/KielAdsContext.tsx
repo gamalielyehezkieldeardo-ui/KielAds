@@ -32,7 +32,6 @@ import {
 } from '../lib/firebase';
 import type {
   AdFormat,
-  AdminModerationState,
   BannerSize,
   Campaign,
   CampaignStatus,
@@ -67,18 +66,15 @@ interface KielAdsContextValue {
   allUsers: UserProfile[];
   loadingData: boolean;
   serverSnapshot: ServerMetricsSnapshot;
-  adminModeration: AdminModerationState | null;
   loginWithEmail: (email: string, password: string) => Promise<void>;
   registerWithEmail: (email: string, password: string, confirmPassword: string) => Promise<void>;
   sendAdminVerificationEmail: () => Promise<void>;
   signOutUser: () => Promise<void>;
-  createCampaign: (input: CreateCampaignInput) => Promise<string>;
-  updateCampaign: (campaign: Campaign, input: CreateCampaignInput) => Promise<string>;
+  createCampaign: (input: CreateCampaignInput) => Promise<void>;
+  updateCampaign: (campaign: Campaign, input: CreateCampaignInput) => Promise<void>;
   toggleCampaignStatus: (campaign: Campaign) => Promise<void>;
   deleteCampaign: (campaignId: string) => Promise<void>;
   seedSampleCampaigns: () => Promise<void>;
-  refreshAdminModeration: () => Promise<void>;
-  toggleAiModeration: (enabled: boolean) => Promise<void>;
 }
 
 const DEFAULT_SNAPSHOT: ServerMetricsSnapshot = {
@@ -90,8 +86,6 @@ const DEFAULT_SNAPSHOT: ServerMetricsSnapshot = {
     totalClicks: 0,
     activeCampaignCount: 0,
     totalCampaignCount: 0,
-    aiModerationEnabled: true,
-    rejectionCount: 0,
   },
 };
 
@@ -150,42 +144,6 @@ async function getBearerHeaders(): Promise<HeadersInit> {
   };
 }
 
-async function runAiModerationCheck(params: {
-  title: string;
-  description: string;
-  targetUrl: string;
-  format: AdFormat;
-  advertiserCode: string;
-  action: 'create' | 'edit';
-}): Promise<{ alasan: string }> {
-  const headers = await getBearerHeaders();
-  const res = await fetch('/api/moderate-ad', {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(params),
-  });
-
-  const data = (await res.json().catch(() => ({}))) as {
-    approved?: boolean;
-    aman?: boolean;
-    alasan?: string;
-    error?: string;
-  };
-
-  if (res.status === 422 || data.aman === false || data.approved === false) {
-    const reason = data.alasan || 'konten iklan melanggar kebijakan keamanan jaringan iklan.';
-    throw new Error(`Iklan ditolak oleh sistem keamanan otomatis karena ${reason}`);
-  }
-
-  if (!res.ok) {
-    throw new Error(
-      data.error || 'Gagal menjalankan pemeriksaan keamanan iklan. Silakan coba lagi.'
-    );
-  }
-
-  return { alasan: data.alasan || 'Lolos pemeriksaan keamanan.' };
-}
-
 export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [authReady, setAuthReady] = useState(false);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
@@ -201,7 +159,6 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [loadingData, setLoadingData] = useState(false);
   const [serverSnapshot, setServerSnapshot] = useState<ServerMetricsSnapshot>(DEFAULT_SNAPSHOT);
-  const [adminModeration, setAdminModeration] = useState<AdminModerationState | null>(null);
 
   const openAuthModal = useCallback((mode: 'login' | 'register' = 'login') => {
     setAuthError(null);
@@ -264,7 +221,6 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setCampaigns([]);
         setAllCampaigns([]);
         setAllUsers([]);
-        setAdminModeration(null);
         setAuthReady(true);
         return;
       }
@@ -315,7 +271,7 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
           resolvedProfile = snap.data() as UserProfile;
         }
 
-        let adminFlag = user.email === ADMIN_EMAIL && user.emailVerified;
+        let adminFlag = user.email === ADMIN_EMAIL;
         if (!adminFlag) {
           try {
             const adminSnap = await getDoc(doc(db, 'admins', user.uid));
@@ -397,29 +353,12 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return () => unsub();
   }, [authReady, firebaseUser]);
 
-  const refreshAdminModeration = useCallback(async () => {
-    if (!auth.currentUser || !isAdmin) return;
-    try {
-      const headers = await getBearerHeaders();
-      const res = await fetch('/api/admin/moderation', { headers });
-      if (res.ok) {
-        const data = (await res.json()) as AdminModerationState;
-        setAdminModeration(data);
-      }
-    } catch {
-      // ignore
-    }
-  }, [isAdmin]);
-
   useEffect(() => {
     if (!authReady || !firebaseUser || !isAdmin) {
       setAllCampaigns([]);
       setAllUsers([]);
-      setAdminModeration(null);
       return;
     }
-
-    void refreshAdminModeration();
 
     const unsubCampaigns = onSnapshot(
       query(collection(db, 'campaigns'), limit(100)),
@@ -462,32 +401,7 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
       unsubCampaigns();
       unsubUsers();
     };
-  }, [authReady, firebaseUser, isAdmin, refreshAdminModeration]);
-
-  useEffect(() => {
-    if (isAdmin) {
-      void refreshAdminModeration();
-    }
-  }, [
-    isAdmin,
-    serverSnapshot.globalStats.rejectionCount,
-    serverSnapshot.globalStats.aiModerationEnabled,
-    refreshAdminModeration,
-  ]);
-
-  const toggleAiModeration = useCallback(async (enabled: boolean) => {
-    const headers = await getBearerHeaders();
-    const res = await fetch('/api/admin/moderation', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ enabled }),
-    });
-    if (!res.ok) {
-      throw new Error('Gagal mengubah status Filter Keamanan Otomatis.');
-    }
-    const data = (await res.json()) as AdminModerationState;
-    setAdminModeration(data);
-  }, []);
+  }, [authReady, firebaseUser, isAdmin]);
 
   const loginWithEmail = useCallback(async (email: string, password: string) => {
     const cleanEmail = email.trim();
@@ -582,20 +496,11 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
   };
 
   const createCampaign = useCallback(
-    async (input: CreateCampaignInput): Promise<string> => {
+    async (input: CreateCampaignInput): Promise<void> => {
       if (!firebaseUser || !profile) {
         throw new Error('Silakan masuk terlebih dahulu.');
       }
       const { title, targetUrl, imageUrl, description } = validateCampaignInput(input);
-
-      const mod = await runAiModerationCheck({
-        title,
-        description,
-        targetUrl,
-        format: input.format,
-        advertiserCode: profile.userCode,
-        action: 'create',
-      });
 
       const id = `cmp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
       const payload = {
@@ -644,27 +549,16 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
       } catch {
         // synced on snapshot too
       }
-
-      return mod.alasan;
     },
     [firebaseUser, profile]
   );
 
   const updateCampaign = useCallback(
-    async (campaign: Campaign, input: CreateCampaignInput): Promise<string> => {
+    async (campaign: Campaign, input: CreateCampaignInput): Promise<void> => {
       if (!firebaseUser || !profile) {
         throw new Error('Silakan masuk terlebih dahulu.');
       }
       const { title, targetUrl, imageUrl, description } = validateCampaignInput(input);
-
-      const mod = await runAiModerationCheck({
-        title,
-        description,
-        targetUrl,
-        format: input.format,
-        advertiserCode: campaign.advertiserCode,
-        action: 'edit',
-      });
 
       try {
         await updateDoc(doc(db, 'campaigns', campaign.id), {
@@ -700,8 +594,6 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
       } catch {
         // ignore
       }
-
-      return mod.alasan;
     },
     [firebaseUser, profile]
   );
@@ -805,7 +697,6 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
         allUsers,
         loadingData,
         serverSnapshot,
-        adminModeration,
         loginWithEmail,
         registerWithEmail,
         sendAdminVerificationEmail,
@@ -815,8 +706,6 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
         toggleCampaignStatus,
         deleteCampaign,
         seedSampleCampaigns,
-        refreshAdminModeration,
-        toggleAiModeration,
       }}
     >
       {children}
