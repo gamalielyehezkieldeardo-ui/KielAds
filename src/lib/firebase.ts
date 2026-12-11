@@ -1,15 +1,21 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
+import { getAuth } from 'firebase/auth';
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 export const ADMIN_EMAIL = 'gamalielyehezkieldeardo@yahoo.com';
 
-const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+const firebaseConfigWithDb = firebaseConfig as typeof firebaseConfig & {
+  firestoreDatabaseId?: string;
+};
+
+export const firebaseProjectId = firebaseConfigWithDb.projectId;
+
+const app = initializeApp(firebaseConfigWithDb);
+export const db = firebaseConfigWithDb.firestoreDatabaseId
+  ? getFirestore(app, firebaseConfigWithDb.firestoreDatabaseId)
+  : getFirestore(app);
 export const auth = getAuth(app);
-export const googleProvider = new GoogleAuthProvider();
-googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export enum OperationType {
   CREATE = 'create',
@@ -63,14 +69,26 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
-async function testConnection() {
+export async function checkFirebaseConnection(): Promise<{
+  ok: boolean;
+  reason?: string;
+}> {
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
+    return { ok: true };
   } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
+    const msg = error instanceof Error ? error.message : String(error);
+    if (
+      msg.includes('the client is offline') ||
+      msg.includes('unavailable') ||
+      msg.includes('Permission denied on the service')
+    ) {
+      return {
+        ok: false,
+        reason: `Firestore pada proyek "${firebaseProjectId}" belum aktif atau tidak dapat dijangkau. Pastikan Cloud Firestore sudah dibuat di Firebase Console.`,
+      };
     }
+    // permission-denied on test/connection doc means Firestore service IS reachable and rules responded
+    return { ok: true };
   }
 }
-
-void testConnection();

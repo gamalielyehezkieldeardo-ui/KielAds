@@ -2,8 +2,8 @@ import fs from 'fs';
 import path from 'path';
 import { EventEmitter } from 'events';
 
-export type AdFormat = 'banner' | 'native' | 'direct';
-export type BannerSize = '728x90' | '300x250' | 'native' | 'direct';
+export type AdFormat = 'banner' | 'native';
+export type BannerSize = '728x90' | '300x250' | 'native';
 export type CampaignStatus = 'active' | 'paused';
 
 export interface ServerCampaign {
@@ -28,13 +28,12 @@ export interface PublisherStat {
   impressions: number;
   clicks: number;
   popunders: number;
-  smartlinks: number;
   lastActiveAt: string;
 }
 
 export interface AdEventLog {
   id: string;
-  type: 'impression' | 'click' | 'smartlink' | 'popunder';
+  type: 'impression' | 'click' | 'popunder';
   campaignId: string;
   campaignTitle: string;
   format: AdFormat;
@@ -93,11 +92,39 @@ class AdStore extends EventEmitter {
       if (fs.existsSync(DB_FILE)) {
         const raw = fs.readFileSync(DB_FILE, 'utf-8');
         const parsed = JSON.parse(raw) as Partial<AdStoreData>;
+
+        const cleanCampaigns: Record<string, ServerCampaign> = {};
+        if (parsed.campaigns && typeof parsed.campaigns === 'object') {
+          for (const [id, c] of Object.entries(parsed.campaigns)) {
+            if (c && (c.format === 'banner' || c.format === 'native')) {
+              cleanCampaigns[id] = c;
+            }
+          }
+        }
+
+        const cleanPubStats: Record<string, PublisherStat> = {};
+        if (parsed.publisherStats && typeof parsed.publisherStats === 'object') {
+          for (const [pub, s] of Object.entries(parsed.publisherStats)) {
+            if (s && typeof s === 'object') {
+              cleanPubStats[pub] = {
+                impressions: Number(s.impressions || 0),
+                clicks: Number(s.clicks || 0),
+                popunders: Number(s.popunders || 0),
+                lastActiveAt: typeof s.lastActiveAt === 'string' ? s.lastActiveAt : new Date().toISOString(),
+              };
+            }
+          }
+        }
+
         this.data = {
-          campaigns: parsed.campaigns && typeof parsed.campaigns === 'object' ? parsed.campaigns : {},
+          campaigns: cleanCampaigns,
           metrics: parsed.metrics && typeof parsed.metrics === 'object' ? parsed.metrics : {},
-          publisherStats: parsed.publisherStats && typeof parsed.publisherStats === 'object' ? parsed.publisherStats : {},
-          recentEvents: Array.isArray(parsed.recentEvents) ? parsed.recentEvents.slice(0, 50) : [],
+          publisherStats: cleanPubStats,
+          recentEvents: Array.isArray(parsed.recentEvents)
+            ? parsed.recentEvents
+                .filter((ev) => ev && (ev.format === 'banner' || ev.format === 'native'))
+                .slice(0, 50)
+            : [],
           rejectionLogs: Array.isArray(parsed.rejectionLogs) ? parsed.rejectionLogs.slice(0, 100) : [],
           aiModerationEnabled:
             typeof parsed.aiModerationEnabled === 'boolean' ? parsed.aiModerationEnabled : true,
@@ -167,9 +194,17 @@ class AdStore extends EventEmitter {
         if (!f) continue;
         const id = f.id?.stringValue;
         const targetUrl = f.targetUrl?.stringValue;
+        const rawFormat = f.format?.stringValue;
         if (!id || !targetUrl || !/^https?:\/\//i.test(targetUrl)) continue;
-        const format = (f.format?.stringValue as AdFormat) || 'banner';
-        const bannerSize = (f.bannerSize?.stringValue as BannerSize) || (format === 'banner' ? '728x90' : format);
+        if (rawFormat !== 'banner' && rawFormat !== 'native') continue;
+        const format: AdFormat = rawFormat;
+        const rawSize = f.bannerSize?.stringValue;
+        const bannerSize: BannerSize =
+          rawSize === '728x90' || rawSize === '300x250' || rawSize === 'native'
+            ? rawSize
+            : format === 'banner'
+            ? '728x90'
+            : 'native';
         this.data.campaigns[id] = {
           id,
           ownerUid: f.ownerUid?.stringValue || '',
@@ -266,12 +301,6 @@ class AdStore extends EventEmitter {
       return matching[Math.floor(Math.random() * matching.length)];
     }
 
-    if (zone === 'direct') {
-      const directMatches = allActive.filter((c) => c.format === 'direct');
-      const pool = directMatches.length > 0 ? directMatches : allActive;
-      return pool[Math.floor(Math.random() * pool.length)];
-    }
-
     return allActive[Math.floor(Math.random() * allActive.length)];
   }
 
@@ -282,7 +311,6 @@ class AdStore extends EventEmitter {
         impressions: 0,
         clicks: 0,
         popunders: 0,
-        smartlinks: 0,
         lastActiveAt: new Date().toISOString(),
       };
     }
@@ -305,7 +333,7 @@ class AdStore extends EventEmitter {
       campaignId: campaign.id,
       campaignTitle: campaign.title,
       format: campaign.format,
-      publisherCode: publisherCode || 'DIRECT',
+      publisherCode: publisherCode || 'PUBLISHER',
       timestamp: new Date().toISOString(),
     });
 
@@ -316,22 +344,19 @@ class AdStore extends EventEmitter {
   public recordClick(
     campaign: ServerCampaign,
     publisherCode: string,
-    mode: 'click' | 'smartlink' | 'popunder' = 'click'
+    mode: 'click' | 'popunder' = 'click'
   ) {
     if (!this.data.metrics[campaign.id]) {
       this.data.metrics[campaign.id] = { impressions: 0, clicks: 0 };
     }
-    if (mode === 'smartlink' || mode === 'popunder') {
+    if (mode === 'popunder') {
       this.data.metrics[campaign.id].impressions += 1;
     }
     this.data.metrics[campaign.id].clicks += 1;
 
     const pubStat = this.ensurePubStat(publisherCode);
     pubStat.clicks += 1;
-    if (mode === 'smartlink') {
-      pubStat.impressions += 1;
-      pubStat.smartlinks += 1;
-    } else if (mode === 'popunder') {
+    if (mode === 'popunder') {
       pubStat.impressions += 1;
       pubStat.popunders += 1;
     }
@@ -343,7 +368,7 @@ class AdStore extends EventEmitter {
       campaignId: campaign.id,
       campaignTitle: campaign.title,
       format: campaign.format,
-      publisherCode: publisherCode || 'DIRECT',
+      publisherCode: publisherCode || 'PUBLISHER',
       timestamp: new Date().toISOString(),
     });
 

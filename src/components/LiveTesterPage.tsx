@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ExternalLink, RefreshCw, Terminal } from 'lucide-react';
+import { RefreshCw, Terminal } from 'lucide-react';
 import { useKielAds } from '../context/KielAdsContext';
 
 declare global {
@@ -17,8 +17,6 @@ export const LiveTesterPage: React.FC = () => {
   const zonesRef = useRef<HTMLDivElement | null>(null);
 
   const pubCode = profile?.userCode || 'KA-DEMO01';
-  const origin =
-    typeof window !== 'undefined' ? window.location.origin : 'https://kielads.app';
 
   useEffect(() => {
     const existing = document.querySelector('script[data-kielads-tester="1"]');
@@ -138,40 +136,18 @@ export const LiveTesterPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                Uji Zona 3 (Smartlink)
-              </h3>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Endpoint /go/{pubCode} melakukan redirect 302 ke kampanye aktif secara acak.
-              </p>
-              <a
-                href={`${origin}/go/${pubCode}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-800 transition-colors min-h-[40px]"
-              >
-                <ExternalLink className="w-3.5 h-3.5" />
-                <span>Buka Smartlink</span>
-              </a>
-            </div>
-
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                Uji Zona 4 (Popunder)
-              </h3>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                {popunderStatus}
-              </p>
-              <button
-                type="button"
-                onClick={handleTestPopunderScript}
-                className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors min-h-[40px]"
-              >
-                <span>Aktifkan Popunder Uji</span>
-              </button>
-            </div>
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              Uji Zona 3 (Popunder)
+            </h3>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{popunderStatus}</p>
+            <button
+              type="button"
+              onClick={handleTestPopunderScript}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors min-h-[40px]"
+            >
+              <span>Aktifkan Popunder Uji</span>
+            </button>
           </div>
         </section>
 
@@ -181,7 +157,7 @@ export const LiveTesterPage: React.FC = () => {
             Log Tayang &amp; Klik Real-Time
           </h2>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Menampilkan aktivitas terbaru dari endpoint /api/serve-ad, /api/track-click, dan /go.
+            Menampilkan aktivitas terbaru dari endpoint /api/serve-ad dan /api/track-click.
           </p>
 
           <div className="mt-4 divide-y divide-slate-100 dark:divide-slate-800 max-h-[380px] overflow-y-auto">
@@ -218,10 +194,10 @@ export const LiveTesterPage: React.FC = () => {
           </div>
           <div>
             <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-              Panduan Menjalankan &amp; Deploy Gratis
+              Panduan Menjalankan &amp; Konfigurasi Firebase
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Struktur full-stack Node.js/Express + React PWA + Firebase siap online gratis.
+              Struktur full-stack Node.js/Express + React PWA + Firebase siap digunakan.
             </p>
           </div>
         </div>
@@ -241,17 +217,17 @@ npm start        # Menjalankan server produksi`}
 
           <div className="space-y-2">
             <h3 className="font-semibold text-slate-900 dark:text-white">
-              2. Deploy Gratis (Render / Railway / Cloud Run)
+              2. Pengaturan Proyek Firebase Pribadi
             </h3>
             <ul className="space-y-1.5 text-xs leading-relaxed">
               <li>
-                <strong>a. Firebase Spark Plan (Gratis):</strong> Autentikasi Google &amp; database Firestore menggunakan konfigurasi di <code className="font-mono">firebase-applet-config.json</code>.
+                <strong>a. Authentication (Email/Password):</strong> Di Firebase Console proyek Anda (<code className="font-mono">firebase-applet-config.json</code>), buka Authentication &rarr; Sign-in method dan aktifkan <strong>Email/Password</strong>.
               </li>
               <li>
-                <strong>b. Hosting Node.js Gratis:</strong> Hubungkan repositori ke Render Web Service (Free Tier) atau Google Cloud Run dengan perintah build <code className="font-mono">npm install &amp;&amp; npm run build</code> dan start <code className="font-mono">npm start</code>.
+                <strong>b. Cloud Firestore Database:</strong> Buka Firestore Database &rarr; Create database (database <code className="font-mono">(default)</code>), lalu tempelkan aturan dari file <code className="font-mono">firestore.rules</code>.
               </li>
               <li>
-                <strong>c. Domain Publisher:</strong> Setelah online, tambahkan domain deploy Anda ke Authorized Domains di Firebase Authentication agar login Google berjalan di domain publik.
+                <strong>c. Deploy Gratis:</strong> Hubungkan repositori ke Render Web Service atau Cloud Run dengan perintah build <code className="font-mono">npm install &amp;&amp; npm run build</code> dan start <code className="font-mono">npm start</code>.
               </li>
             </ul>
           </div>

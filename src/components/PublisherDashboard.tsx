@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { Check, Copy, ExternalLink } from 'lucide-react';
+import { Check, Copy } from 'lucide-react';
 import { useKielAds } from '../context/KielAdsContext';
+import { AuthPanel } from './AuthPanel';
 
 export const PublisherDashboard: React.FC = () => {
-  const { firebaseUser, profile, serverSnapshot, signInWithGoogle, signingIn } = useKielAds();
+  const { firebaseUser, profile, serverSnapshot } = useKielAds();
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const origin =
@@ -11,23 +12,11 @@ export const PublisherDashboard: React.FC = () => {
 
   if (!firebaseUser || !profile) {
     return (
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 sm:p-12 text-center max-w-xl mx-auto">
-        <h2 className="text-2xl font-bold text-slate-900 dark:text-white">
-          Dashboard Publisher · 4 Zona Iklan
-        </h2>
-        <p className="mt-3 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-          Masuk dengan akun Google untuk langsung memperoleh ID Publisher unik Anda dan
-          mengambil kode Banner, Native, Smartlink, serta Popunder tanpa menunggu peninjauan.
-        </p>
-        <button
-          type="button"
-          onClick={signInWithGoogle}
-          disabled={signingIn}
-          className="mt-6 inline-flex items-center justify-center rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60 transition-colors min-h-[44px]"
-        >
-          {signingIn ? 'Menghubungkan...' : 'Masuk untuk Ambil Kode Zona'}
-        </button>
-      </div>
+      <AuthPanel
+        title="Dashboard Publisher · Zona Iklan"
+        subtitle="Daftar atau masuk dengan email dan password untuk memperoleh ID Publisher unik Anda dan mengambil kode zona Banner, Native Banner, serta Popunder."
+        initialMode="register"
+      />
     );
   }
 
@@ -36,13 +25,11 @@ export const PublisherDashboard: React.FC = () => {
     impressions: 0,
     clicks: 0,
     popunders: 0,
-    smartlinks: 0,
   };
 
   const zone1Code = `<div class="kielads-zone" data-zone="banner" data-publisher="${userId}"></div>\n<script async src="${origin}/ad-loader.js"></script>`;
   const zone2Code = `<div class="kielads-zone" data-zone="native" data-publisher="${userId}"></div>\n<script async src="${origin}/ad-loader.js"></script>`;
-  const zone3Url = `${origin}/go/${userId}`;
-  const zone4Code = `<script async src="${origin}/popunder.js?pub=${userId}"></script>`;
+  const zone3Code = `<script async src="${origin}/popunder.js?pub=${userId}"></script>`;
 
   const handleCopy = async (key: string, text: string) => {
     await navigator.clipboard.writeText(text);
@@ -67,18 +54,10 @@ export const PublisherDashboard: React.FC = () => {
     },
     {
       id: 'zone3',
-      title: 'Zona 3: Smartlink (Direct Link)',
-      subtitle: 'Tautan langsung khusus untuk Publisher tanpa website. Mengarahkan pengunjung ke kampanye aktif secara acak.',
-      placement: 'Bagikan di media sosial, bio profil, tombol unduhan, atau shortlink.',
-      code: zone3Url,
-      isLink: true,
-    },
-    {
-      id: 'zone4',
-      title: 'Zona 4: Popunder',
+      title: 'Zona 3: Popunder',
       subtitle: 'Saat pengunjung mengklik area mana saja pertama kali, membuka tab baru berisi kampanye aktif (batas 1x per 1 jam per pengunjung).',
       placement: 'Tempel tepat sebelum tag penutup </body> pada template HTML, Blogger, atau WordPress.',
-      code: zone4Code,
+      code: zone3Code,
     },
   ];
 
@@ -94,7 +73,7 @@ export const PublisherDashboard: React.FC = () => {
             </span>
           </p>
           <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-            4 Zona Format Iklan Siap Pakai
+            Zona Format Iklan Siap Pakai
           </h1>
         </div>
         <div className="text-xs text-slate-600 dark:text-slate-300">
@@ -103,7 +82,7 @@ export const PublisherDashboard: React.FC = () => {
       </div>
 
       {/* Publisher Telemetry */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
           <div className="text-xs text-slate-500 dark:text-slate-400">Tayang di Zona Anda</div>
           <div className="mt-1.5 text-2xl font-bold text-slate-900 dark:text-white font-mono tabular-nums">
@@ -117,12 +96,6 @@ export const PublisherDashboard: React.FC = () => {
           </div>
         </div>
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
-          <div className="text-xs text-slate-500 dark:text-slate-400">Klik Smartlink</div>
-          <div className="mt-1.5 text-2xl font-bold text-slate-900 dark:text-white font-mono tabular-nums">
-            {pubStat.smartlinks.toLocaleString('id-ID')}
-          </div>
-        </div>
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
           <div className="text-xs text-slate-500 dark:text-slate-400">Pemicu Popunder</div>
           <div className="mt-1.5 text-2xl font-bold text-slate-900 dark:text-white font-mono tabular-nums">
             {pubStat.popunders.toLocaleString('id-ID')}
@@ -130,8 +103,8 @@ export const PublisherDashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* 4 Zone Cards */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {/* Zone Cards (Banner, Native Banner, Popunder) */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {zones.map((z) => (
           <section
             key={z.id}
@@ -163,22 +136,10 @@ export const PublisherDashboard: React.FC = () => {
                 ) : (
                   <>
                     <Copy className="w-3.5 h-3.5" />
-                    <span>{z.isLink ? 'Salin URL Smartlink' : 'Salin Kode HTML'}</span>
+                    <span>Salin Kode HTML</span>
                   </>
                 )}
               </button>
-
-              {z.isLink && (
-                <a
-                  href={z.code}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 min-h-[40px]"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  <span>Uji Redirect</span>
-                </a>
-              )}
             </div>
           </section>
         ))}

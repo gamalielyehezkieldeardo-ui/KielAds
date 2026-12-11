@@ -17,5 +17,5 @@
 8. Injecting a 2KB string into `campaignId` document path -> Rejected by `isValidId()`.
 9. Forging `impressions: 999999` on campaign creation -> Rejected.
 10. Modifying `ownerUid` or `createdAt` during campaign update -> Rejected.
-11. Unverified email user attempting to create or update a campaign -> Rejected.
+11. Unauthenticated user attempting to create or update a campaign -> Rejected.
 12. Non-admin user attempting to delete another user's campaign -> Rejected.

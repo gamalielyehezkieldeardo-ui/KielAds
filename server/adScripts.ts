@@ -290,7 +290,7 @@ export function buildPopunderScript(): string {
   var prefetchedClickUrl = null;
   var endpoint =
     baseUrl +
-    '/api/serve-ad?zone=direct&pub=' +
+    '/api/serve-ad?zone=popunder&pub=' +
     encodeURIComponent(pubId) +
     '&mode=prefetch';
 

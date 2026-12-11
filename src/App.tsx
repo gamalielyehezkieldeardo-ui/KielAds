@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   Code2,
   FlaskConical,
   Home,
@@ -8,6 +9,7 @@ import {
   Moon,
   Shield,
   Sun,
+  X,
 } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { KielAdsProvider, useKielAds } from './context/KielAdsContext';
@@ -16,12 +18,21 @@ import { AdvertiserDashboard } from './components/AdvertiserDashboard';
 import { PublisherDashboard } from './components/PublisherDashboard';
 import { LiveTesterPage } from './components/LiveTesterPage';
 import { AdminDashboard } from './components/AdminDashboard';
+import { AuthModal } from './components/AuthPanel';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAControls';
 import type { AppTab } from './types/kielads';
 
 function KielAdsShell() {
-  const { authReady, firebaseUser, profile, isAdmin, signInWithGoogle, signOutUser, signingIn } =
-    useKielAds();
+  const {
+    authReady,
+    firebaseUser,
+    profile,
+    isAdmin,
+    firebaseWarning,
+    dismissFirebaseWarning,
+    openAuthModal,
+    signOutUser,
+  } = useKielAds();
   const [activeTab, setActiveTab] = useState<AppTab>('overview');
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
@@ -63,7 +74,7 @@ function KielAdsShell() {
             KielAds
           </button>
 
-          {/* Zone 2: 4-5 Single-line text nav links (Desktop) */}
+          {/* Zone 2: Single-line text nav links (Desktop) */}
           <nav className="hidden md:flex items-center gap-6">
             {navItems.map((item) => (
               <button
@@ -105,18 +116,46 @@ function KielAdsShell() {
                 <span>Keluar</span>
               </button>
             ) : (
-              <button
-                type="button"
-                onClick={signInWithGoogle}
-                disabled={signingIn}
-                className="rounded-lg bg-blue-700 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 min-h-[40px]"
-              >
-                {signingIn ? 'Menghubungkan...' : 'Masuk Gratis'}
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => openAuthModal('login')}
+                  className="hidden sm:inline-flex rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 min-h-[40px] items-center"
+                >
+                  Masuk
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openAuthModal('register')}
+                  className="rounded-lg bg-blue-700 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-800 transition-colors whitespace-nowrap shrink-0 min-h-[40px]"
+                >
+                  Daftar Gratis
+                </button>
+              </div>
             )}
           </div>
         </div>
       </header>
+
+      {/* Firebase Configuration Warning Banner (only if Firebase service in firebase-applet-config.json is unreachable) */}
+      {firebaseWarning && (
+        <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 pt-4">
+          <div className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-3.5 flex items-start justify-between gap-3 text-xs text-amber-900 dark:text-amber-200">
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+              <span>{firebaseWarning}</span>
+            </div>
+            <button
+              type="button"
+              onClick={dismissFirebaseWarning}
+              aria-label="Tutup peringatan"
+              className="p-1 rounded-md hover:bg-amber-100 dark:hover:bg-amber-900/50 shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Main Content */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-10">
@@ -131,7 +170,7 @@ function KielAdsShell() {
       <footer className="hidden md:block border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
         <div className="max-w-7xl mx-auto px-6 py-5 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
           <span>KielAds Free Ad Network</span>
-          <span>Banner · Native · Smartlink · Popunder</span>
+          <span>Banner Standar · Native Banner · Popunder</span>
         </div>
       </footer>
 
@@ -163,6 +202,7 @@ function KielAdsShell() {
         })}
       </nav>
 
+      <AuthModal />
       <OfflineIndicator />
     </div>
   );

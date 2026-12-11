@@ -1,9 +1,12 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import {
   User,
+  createUserWithEmailAndPassword,
   onAuthStateChanged,
-  signInWithPopup,
+  sendEmailVerification,
+  signInWithEmailAndPassword,
   signOut,
+  updateProfile,
 } from 'firebase/auth';
 import {
   collection,
@@ -21,9 +24,10 @@ import {
 import {
   auth,
   db,
-  googleProvider,
   ADMIN_EMAIL,
+  firebaseProjectId,
   OperationType,
+  checkFirebaseConnection,
   handleFirestoreError,
 } from '../lib/firebase';
 import type {
@@ -51,14 +55,22 @@ interface KielAdsContextValue {
   profile: UserProfile | null;
   isAdmin: boolean;
   authError: string | null;
+  firebaseWarning: string | null;
+  dismissFirebaseWarning: () => void;
   signingIn: boolean;
+  authModalOpen: boolean;
+  authModalMode: 'login' | 'register';
+  openAuthModal: (mode?: 'login' | 'register') => void;
+  closeAuthModal: () => void;
   campaigns: Campaign[];
   allCampaigns: Campaign[];
   allUsers: UserProfile[];
   loadingData: boolean;
   serverSnapshot: ServerMetricsSnapshot;
   adminModeration: AdminModerationState | null;
-  signInWithGoogle: () => Promise<void>;
+  loginWithEmail: (email: string, password: string) => Promise<void>;
+  registerWithEmail: (email: string, password: string, confirmPassword: string) => Promise<void>;
+  sendAdminVerificationEmail: () => Promise<void>;
   signOutUser: () => Promise<void>;
   createCampaign: (input: CreateCampaignInput) => Promise<string>;
   updateCampaign: (campaign: Campaign, input: CreateCampaignInput) => Promise<string>;
@@ -88,6 +100,44 @@ const KielAdsContext = createContext<KielAdsContextValue | null>(null);
 function makeUserCode(uid: string): string {
   const clean = uid.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 8);
   return `KA-${clean || 'USER01'}`;
+}
+
+function formatFirebaseAuthError(err: unknown): string {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code || '')
+      : '';
+  const message = err instanceof Error ? err.message : String(err);
+
+  if (code === 'auth/configuration-not-found' || message.includes('CONFIGURATION_NOT_FOUND')) {
+    return `Firebase Authentication pada proyek "${firebaseProjectId}" belum diaktifkan. Buka Firebase Console -> Authentication -> Get Started lalu aktifkan Sign-in method Email/Password.`;
+  }
+  if (code === 'auth/operation-not-allowed') {
+    return `Metode login Email/Password belum diaktifkan di Firebase Console proyek "${firebaseProjectId}".`;
+  }
+  if (code === 'auth/email-already-in-use') {
+    return 'Email ini sudah terdaftar. Silakan masuk melalui tab Masuk.';
+  }
+  if (
+    code === 'auth/invalid-credential' ||
+    code === 'auth/wrong-password' ||
+    code === 'auth/user-not-found'
+  ) {
+    return 'Email atau password tidak sesuai.';
+  }
+  if (code === 'auth/weak-password') {
+    return 'Password terlalu lemah. Gunakan minimal 6 karakter.';
+  }
+  if (code === 'auth/invalid-email') {
+    return 'Format alamat email tidak valid.';
+  }
+  if (code === 'auth/too-many-requests') {
+    return 'Terlalu banyak percobaan login. Silakan tunggu beberapa menit lalu coba lagi.';
+  }
+  if (code === 'auth/network-request-failed') {
+    return 'Koneksi jaringan ke layanan Firebase gagal. Periksa internet Anda.';
+  }
+  return message.replace('Firebase: ', '');
 }
 
 async function getBearerHeaders(): Promise<HeadersInit> {
@@ -142,13 +192,42 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [firebaseWarning, setFirebaseWarning] = useState<string | null>(null);
   const [signingIn, setSigningIn] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>('login');
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [allCampaigns, setAllCampaigns] = useState<Campaign[]>([]);
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [loadingData, setLoadingData] = useState(false);
   const [serverSnapshot, setServerSnapshot] = useState<ServerMetricsSnapshot>(DEFAULT_SNAPSHOT);
   const [adminModeration, setAdminModeration] = useState<AdminModerationState | null>(null);
+
+  const openAuthModal = useCallback((mode: 'login' | 'register' = 'login') => {
+    setAuthError(null);
+    setAuthModalMode(mode);
+    setAuthModalOpen(true);
+  }, []);
+
+  const closeAuthModal = useCallback(() => {
+    setAuthModalOpen(false);
+  }, []);
+
+  const dismissFirebaseWarning = useCallback(() => {
+    setFirebaseWarning(null);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void checkFirebaseConnection().then((res) => {
+      if (active && !res.ok && res.reason) {
+        setFirebaseWarning(res.reason);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -190,6 +269,14 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
         return;
       }
 
+      const fallbackCode = makeUserCode(user.uid);
+      const fallbackDisplayName = (
+        user.displayName ||
+        user.email?.split('@')[0] ||
+        'Pengguna KielAds'
+      ).slice(0, 80);
+      const fallbackEmail = (user.email || `${user.uid}@kielads.local`).slice(0, 160);
+
       try {
         const userRef = doc(db, 'users', user.uid);
         let snap;
@@ -201,18 +288,11 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
         let resolvedProfile: UserProfile;
         if (!snap.exists()) {
-          const userCode = makeUserCode(user.uid);
-          const displayName = (
-            user.displayName ||
-            user.email?.split('@')[0] ||
-            'Pengguna KielAds'
-          ).slice(0, 80);
-          const email = (user.email || `${user.uid}@kielads.local`).slice(0, 160);
           const newDoc = {
             uid: user.uid,
-            userCode,
-            displayName,
-            email,
+            userCode: fallbackCode,
+            displayName: fallbackDisplayName,
+            email: fallbackEmail,
             role: 'member' as const,
             status: 'active' as const,
             createdAt: serverTimestamp(),
@@ -225,9 +305,9 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
           }
           resolvedProfile = {
             uid: user.uid,
-            userCode,
-            displayName,
-            email,
+            userCode: fallbackCode,
+            displayName: fallbackDisplayName,
+            email: fallbackEmail,
             role: 'member',
             status: 'active',
           };
@@ -247,8 +327,23 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
         setProfile(resolvedProfile);
         setIsAdmin(adminFlag);
+        setAuthModalOpen(false);
       } catch (err) {
-        setAuthError(err instanceof Error ? err.message : 'Gagal memuat profil pengguna.');
+        const msg = err instanceof Error ? err.message : 'Gagal memuat profil pengguna.';
+        setFirebaseWarning(
+          `Koneksi database Firestore di proyek "${firebaseProjectId}" bermasalah (${msg}). Pastikan Firestore Database aktif dan firestore.rules sudah dipasang.`
+        );
+        // Keep unified profile available in session state so user isn't stuck
+        setProfile({
+          uid: user.uid,
+          userCode: fallbackCode,
+          displayName: fallbackDisplayName,
+          email: fallbackEmail,
+          role: 'member',
+          status: 'active',
+        });
+        setIsAdmin(user.email === ADMIN_EMAIL && user.emailVerified);
+        setAuthModalOpen(false);
       } finally {
         setAuthReady(true);
       }
@@ -270,7 +365,9 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const unsub = onSnapshot(
       q,
       async (snapshot) => {
-        const list: Campaign[] = snapshot.docs.map((d) => d.data() as Campaign);
+        const list: Campaign[] = snapshot.docs
+          .map((d) => d.data() as Campaign)
+          .filter((c) => c.format === 'banner' || c.format === 'native');
         setCampaigns(list);
         setLoadingData(false);
 
@@ -289,7 +386,9 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
       },
       (error) => {
         setLoadingData(false);
-        handleFirestoreError(error, OperationType.LIST, 'campaigns');
+        setFirebaseWarning(
+          `Gagal sinkronisasi daftar kampanye dari Firestore (${error.message}). Periksa apakah Cloud Firestore dan firestore.rules sudah aktif di proyek "${firebaseProjectId}".`
+        );
       }
     );
 
@@ -323,7 +422,9 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const unsubCampaigns = onSnapshot(
       query(collection(db, 'campaigns'), limit(100)),
       async (snapshot) => {
-        const list = snapshot.docs.map((d) => d.data() as Campaign);
+        const list = snapshot.docs
+          .map((d) => d.data() as Campaign)
+          .filter((c) => c.format === 'banner' || c.format === 'native');
         setAllCampaigns(list);
         if (list.length > 0) {
           try {
@@ -339,7 +440,7 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }
       },
       (error) => {
-        handleFirestoreError(error, OperationType.LIST, 'campaigns');
+        setFirebaseWarning(`Gagal memuat data kampanye admin: ${error.message}`);
       }
     );
 
@@ -349,7 +450,7 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setAllUsers(snapshot.docs.map((d) => d.data() as UserProfile));
       },
       (error) => {
-        handleFirestoreError(error, OperationType.LIST, 'users');
+        setFirebaseWarning(`Gagal memuat daftar pengguna admin: ${error.message}`);
       }
     );
 
@@ -359,7 +460,6 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     };
   }, [authReady, firebaseUser, isAdmin, refreshAdminModeration]);
 
-  // Auto-refresh admin moderation logs when SSE reports new rejections or toggle changes
   useEffect(() => {
     if (isAdmin) {
       void refreshAdminModeration();
@@ -371,37 +471,89 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     refreshAdminModeration,
   ]);
 
-  const toggleAiModeration = useCallback(
-    async (enabled: boolean) => {
-      const headers = await getBearerHeaders();
-      const res = await fetch('/api/admin/moderation', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ enabled }),
-      });
-      if (!res.ok) {
-        throw new Error('Gagal mengubah status AI Auto-Moderation.');
+  const toggleAiModeration = useCallback(async (enabled: boolean) => {
+    const headers = await getBearerHeaders();
+    const res = await fetch('/api/admin/moderation', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ enabled }),
+    });
+    if (!res.ok) {
+      throw new Error('Gagal mengubah status Filter Keamanan Otomatis.');
+    }
+    const data = (await res.json()) as AdminModerationState;
+    setAdminModeration(data);
+  }, []);
+
+  const loginWithEmail = useCallback(async (email: string, password: string) => {
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      const msg = 'Masukkan alamat email yang valid.';
+      setAuthError(msg);
+      throw new Error(msg);
+    }
+    if (password.length < 6) {
+      const msg = 'Password minimal 6 karakter.';
+      setAuthError(msg);
+      throw new Error(msg);
+    }
+
+    setSigningIn(true);
+    setAuthError(null);
+    try {
+      await signInWithEmailAndPassword(auth, cleanEmail, password);
+    } catch (err) {
+      const friendly = formatFirebaseAuthError(err);
+      setAuthError(friendly);
+      throw new Error(friendly);
+    } finally {
+      setSigningIn(false);
+    }
+  }, []);
+
+  const registerWithEmail = useCallback(
+    async (email: string, password: string, confirmPassword: string) => {
+      const cleanEmail = email.trim();
+      if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        const msg = 'Masukkan alamat email yang valid.';
+        setAuthError(msg);
+        throw new Error(msg);
       }
-      const data = (await res.json()) as AdminModerationState;
-      setAdminModeration(data);
+      if (password.length < 6) {
+        const msg = 'Password minimal 6 karakter.';
+        setAuthError(msg);
+        throw new Error(msg);
+      }
+      if (password !== confirmPassword) {
+        const msg = 'Password dan Konfirmasi Password tidak cocok.';
+        setAuthError(msg);
+        throw new Error(msg);
+      }
+
+      setSigningIn(true);
+      setAuthError(null);
+      try {
+        const cred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
+        const derivedName = cleanEmail.split('@')[0].slice(0, 80) || 'Pengguna KielAds';
+        try {
+          await updateProfile(cred.user, { displayName: derivedName });
+        } catch {
+          // non-fatal
+        }
+      } catch (err) {
+        const friendly = formatFirebaseAuthError(err);
+        setAuthError(friendly);
+        throw new Error(friendly);
+      } finally {
+        setSigningIn(false);
+      }
     },
     []
   );
 
-  const signInWithGoogle = useCallback(async () => {
-    setSigningIn(true);
-    setAuthError(null);
-    try {
-      await signInWithPopup(auth, googleProvider);
-    } catch (err) {
-      setAuthError(
-        err instanceof Error
-          ? err.message.replace('Firebase: ', '')
-          : 'Gagal masuk dengan Google.'
-      );
-    } finally {
-      setSigningIn(false);
-    }
+  const sendAdminVerificationEmail = useCallback(async () => {
+    if (!auth.currentUser) return;
+    await sendEmailVerification(auth.currentUser);
   }, []);
 
   const signOutUser = useCallback(async () => {
@@ -419,7 +571,6 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
       throw new Error('URL Tujuan harus diawali http:// atau https://');
     }
     if (
-      input.format !== 'direct' &&
       imageUrl.length > 0 &&
       !/^(https?:\/\/.+|\/src\/assets\/.+)/i.test(imageUrl)
     ) {
@@ -436,7 +587,6 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
       const { title, targetUrl, imageUrl, description } = validateCampaignInput(input);
 
-      // Step 1: Gemini AI Moderation check BEFORE saving to Firestore
       const mod = await runAiModerationCheck({
         title,
         description,
@@ -504,7 +654,6 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
       const { title, targetUrl, imageUrl, description } = validateCampaignInput(input);
 
-      // Step 1: Gemini AI Moderation check BEFORE updating Firestore
       const mod = await runAiModerationCheck({
         title,
         description,
@@ -616,14 +765,6 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
           'Optimalkan kecepatan muat halaman Blogger dan WordPress hingga 3x lebih responsif tanpa biaya tambahan.',
         bannerSize: 'native',
       },
-      {
-        title: 'Promo Tools Analitik Web Gratis Selamanya',
-        format: 'direct',
-        targetUrl: 'https://example.com/kielads-analytics-promo',
-        imageUrl: '',
-        description: '',
-        bannerSize: 'direct',
-      },
     ];
 
     for (const s of samples) {
@@ -639,14 +780,22 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
         profile,
         isAdmin,
         authError,
+        firebaseWarning,
+        dismissFirebaseWarning,
         signingIn,
+        authModalOpen,
+        authModalMode,
+        openAuthModal,
+        closeAuthModal,
         campaigns,
         allCampaigns,
         allUsers,
         loadingData,
         serverSnapshot,
         adminModeration,
-        signInWithGoogle,
+        loginWithEmail,
+        registerWithEmail,
+        sendAdminVerificationEmail,
         signOutUser,
         createCampaign,
         updateCampaign,

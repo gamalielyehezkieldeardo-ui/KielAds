@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express, { Request, Response, NextFunction } from 'express';
+import http from 'http';
 import fs from 'fs';
 import path from 'path';
 import { initializeApp as initAdminApp, getApps, getApp } from 'firebase-admin/app';
@@ -166,29 +167,6 @@ async function startServer() {
     res.json({ success: true, targetUrl: campaign.targetUrl });
   });
 
-  app.options('/go/:pubId', setPublicAdCors);
-  app.get('/go/:pubId', setPublicAdCors, (req: Request, res: Response) => {
-    const pubId = String(req.params.pubId || 'DIRECT').slice(0, 64);
-    const ad = adStore.selectActiveAd('direct');
-    if (!ad || !isSafeHttpUrl(ad.targetUrl)) {
-      res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8').send(`<!doctype html>
-<html lang="id">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KielAds Smartlink</title></head>
-<body style="font-family:system-ui,sans-serif;background:#f8fafc;color:#0f172a;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px;">
-  <div style="max-width:420px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:24px;text-align:center;">
-    <h1 style="font-size:18px;margin:0 0 8px;">Smartlink KielAds Aktif</h1>
-    <p style="font-size:14px;color:#475569;margin:0 0 16px;">Belum ada kampanye Advertiser berstatus Active saat ini. Buat kampanye gratis di dashboard untuk menguji redirect Smartlink.</p>
-    <a href="/" style="display:inline-block;padding:10px 18px;background:#1d4ed8;color:#fff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:600;">Buka KielAds</a>
-  </div>
-</body>
-</html>`);
-      return;
-    }
-
-    adStore.recordClick(ad, pubId, 'smartlink');
-    res.redirect(302, ad.targetUrl);
-  });
-
   // ---------------------------------------------------------------------------
   // 2. REAL-TIME METRICS & AUTHENTICATED SYNC ROUTES (Same-origin only)
   // ---------------------------------------------------------------------------
@@ -247,19 +225,15 @@ async function startServer() {
       return;
     }
 
-    const format: AdFormat =
-      body.format === 'banner' || body.format === 'native' || body.format === 'direct'
-        ? body.format
-        : 'banner';
+    const format: AdFormat = body.format === 'native' ? 'native' : 'banner';
     const bannerSize: BannerSize =
       body.bannerSize === '728x90' ||
       body.bannerSize === '300x250' ||
-      body.bannerSize === 'native' ||
-      body.bannerSize === 'direct'
+      body.bannerSize === 'native'
         ? body.bannerSize
         : format === 'banner'
         ? '728x90'
-        : format;
+        : 'native';
 
     const cleanImageUrl =
       typeof body.imageUrl === 'string' &&
@@ -309,19 +283,15 @@ async function startServer() {
       const ownerUid = typeof item.ownerUid === 'string' ? item.ownerUid : caller.uid;
       if (ownerUid !== caller.uid && !isAdminCaller) continue;
 
-      const format: AdFormat =
-        item.format === 'banner' || item.format === 'native' || item.format === 'direct'
-          ? item.format
-          : 'banner';
+      const format: AdFormat = item.format === 'native' ? 'native' : 'banner';
       const bannerSize: BannerSize =
         item.bannerSize === '728x90' ||
         item.bannerSize === '300x250' ||
-        item.bannerSize === 'native' ||
-        item.bannerSize === 'direct'
+        item.bannerSize === 'native'
           ? item.bannerSize
           : format === 'banner'
           ? '728x90'
-          : format;
+          : 'native';
       const cleanImageUrl =
         typeof item.imageUrl === 'string' &&
         (isSafeHttpUrl(item.imageUrl) || item.imageUrl.startsWith('/src/assets/'))
@@ -382,10 +352,7 @@ async function startServer() {
       typeof req.body?.description === 'string' ? req.body.description.trim().slice(0, 240) : '';
     const targetUrl =
       typeof req.body?.targetUrl === 'string' ? req.body.targetUrl.trim().slice(0, 500) : '';
-    const format: AdFormat =
-      req.body?.format === 'banner' || req.body?.format === 'native' || req.body?.format === 'direct'
-        ? req.body.format
-        : 'banner';
+    const format: AdFormat = req.body?.format === 'native' ? 'native' : 'banner';
     const action: 'create' | 'edit' = req.body?.action === 'edit' ? 'edit' : 'create';
     const advertiserCode =
       typeof req.body?.advertiserCode === 'string' && /^KA-[A-Z0-9]+$/.test(req.body.advertiserCode)
@@ -474,13 +441,47 @@ async function startServer() {
     });
   });
 
+  const httpServer = http.createServer(app);
+
   // ---------------------------------------------------------------------------
   // 3. VITE DEV MIDDLEWARE OR PRODUCTION STATIC DIST
   // ---------------------------------------------------------------------------
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      plugins: [
+        {
+          name: 'kielads-disable-hmr-ws-client',
+          enforce: 'post',
+          transform(code: string, id: string) {
+            const cleanId = id.replace(/\\/g, '/').split('?')[0];
+            if (cleanId.endsWith('/vite/dist/client/client.mjs')) {
+              const startMarker = 'const transport = normalizeModuleRunnerTransport(';
+              const endMarker = 'let willUnload = false;';
+              const startIdx = code.indexOf(startMarker);
+              const endIdx = code.indexOf(endMarker);
+              if (startIdx !== -1 && endIdx !== -1 && endIdx > startIdx) {
+                const noopTransport =
+                  'const transport = normalizeModuleRunnerTransport({\n' +
+                  '  async connect() {},\n' +
+                  '  async disconnect() {},\n' +
+                  '  send() {},\n' +
+                  '});\n';
+                return {
+                  code: code.slice(0, startIdx) + noopTransport + code.slice(endIdx),
+                  map: null,
+                };
+              }
+            }
+          },
+        },
+      ],
+      server: {
+        middlewareMode: true,
+        allowedHosts: true,
+        hmr: false,
+        ws: false,
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -492,7 +493,7 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`KielAds server running on http://0.0.0.0:${PORT}`);
   });
 }

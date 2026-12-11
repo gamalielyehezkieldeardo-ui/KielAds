@@ -9,10 +9,17 @@ interface OverviewPageProps {
 }
 
 export const OverviewPage: React.FC<OverviewPageProps> = ({ onNavigate }) => {
-  const { firebaseUser, profile, serverSnapshot, signInWithGoogle, signingIn, authError } =
-    useKielAds();
+  const {
+    firebaseUser,
+    profile,
+    serverSnapshot,
+    openAuthModal,
+    authError,
+    sendAdminVerificationEmail,
+  } = useKielAds();
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [copiedId, setCopiedId] = useState(false);
+  const [verifySent, setVerifySent] = useState(false);
 
   const totalImp = serverSnapshot.globalStats.totalImpressions;
   const totalClicks = serverSnapshot.globalStats.totalClicks;
@@ -39,60 +46,87 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ onNavigate }) => {
             </h1>
             <p className="mt-4 text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl">
               KielAds menyatukan peran Advertiser dan Publisher dalam satu ID akun unik. Pasang
-              kampanye Banner, Native, atau Direct Link yang langsung aktif tanpa deposit, atau
-              tempelkan 4 zona iklan siap pakai di HTML, Blogger, dan WordPress.
+              kampanye Banner Standar dan Native Banner yang langsung aktif tanpa deposit, atau
+              tempelkan kode zona iklan siap pakai di HTML, Blogger, dan WordPress.
             </p>
           </div>
 
           <div className="mt-8 pt-6 border-t border-slate-100 dark:border-slate-800 space-y-4">
             {firebaseUser && profile ? (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">
-                    Unified User ID (Advertiser &amp; Publisher)
+              <div className="space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400">
+                      Unified User ID (Advertiser &amp; Publisher)
+                    </div>
+                    <div className="mt-1 flex items-center gap-3">
+                      <span className="font-mono text-xl font-semibold text-slate-900 dark:text-white tabular-nums">
+                        {profile.userCode}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleCopyUserId}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+                      >
+                        {copiedId ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                        <span>{copiedId ? 'Disalin' : 'Salin ID'}</span>
+                      </button>
+                    </div>
                   </div>
-                  <div className="mt-1 flex items-center gap-3">
-                    <span className="font-mono text-xl font-semibold text-slate-900 dark:text-white tabular-nums">
-                      {profile.userCode}
-                    </span>
+                  <div className="flex flex-wrap items-center gap-3">
                     <button
                       type="button"
-                      onClick={handleCopyUserId}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+                      onClick={() => onNavigate('advertiser')}
+                      className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 transition-colors whitespace-nowrap shrink-0 min-h-[44px]"
                     >
-                      {copiedId ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                      <span>{copiedId ? 'Disalin' : 'Salin ID'}</span>
+                      <span>Buat Kampanye Gratis</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('publisher')}
+                      className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2.5 text-sm font-medium text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 min-h-[44px]"
+                    >
+                      <span>Ambil Kode Zona</span>
                     </button>
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('advertiser')}
-                    className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 transition-colors whitespace-nowrap shrink-0 min-h-[44px]"
-                  >
-                    <span>Buat Kampanye Gratis</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('publisher')}
-                    className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2.5 text-sm font-medium text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 min-h-[44px]"
-                  >
-                    <span>Ambil Kode Zona</span>
-                  </button>
-                </div>
+                {firebaseUser.email === 'gamalielyehezkieldeardo@yahoo.com' &&
+                  !firebaseUser.emailVerified && (
+                    <div className="text-xs text-slate-600 dark:text-slate-300 flex flex-wrap items-center gap-2">
+                      <span>Verifikasi email Anda untuk membuka tab Super Admin:</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void sendAdminVerificationEmail().then(() => setVerifySent(true));
+                        }}
+                        className="font-semibold text-blue-700 dark:text-blue-400 hover:underline"
+                      >
+                        {verifySent ? 'Email Verifikasi Terkirim' : 'Kirim Email Verifikasi'}
+                      </button>
+                    </div>
+                  )}
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
-                  onClick={signInWithGoogle}
-                  disabled={signingIn}
-                  className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 min-h-[44px]"
+                  onClick={() => openAuthModal('register')}
+                  className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-800 transition-colors whitespace-nowrap shrink-0 min-h-[44px]"
                 >
-                  <span>{signingIn ? 'Menghubungkan...' : 'Daftar & Masuk dengan Google'}</span>
+                  <span>Daftar &amp; Masuk Gratis</span>
                   <ArrowRight className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openAuthModal('login')}
+                  className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 px-4 py-3 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 min-h-[44px]"
+                >
+                  <span>Masuk Akun</span>
                 </button>
                 <button
                   type="button"
@@ -160,12 +194,12 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ onNavigate }) => {
         </div>
 
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
-          <div className="text-xs text-slate-500 dark:text-slate-400">Total Klik &amp; Redirect</div>
+          <div className="text-xs text-slate-500 dark:text-slate-400">Total Klik Iklan</div>
           <div className="mt-2 text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white font-mono tabular-nums">
             {totalClicks.toLocaleString('id-ID')}
           </div>
           <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Banner, Native, Smartlink &amp; Popunder
+            Banner Standar, Native Banner &amp; Popunder
           </div>
         </div>
 
@@ -190,8 +224,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ onNavigate }) => {
             01. Sistem Satu ID Terpadu
           </h2>
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-            Satu kode akun unik otomatis berfungsi sebagai ID Advertiser sekaligus ID Publisher
-            dengan persetujuan instan tanpa proses verifikasi manual.
+            Satu akun email &amp; password langsung menghasilkan ID Advertiser sekaligus ID
+            Publisher dengan persetujuan instan tanpa proses verifikasi manual.
           </p>
         </div>
 
@@ -200,11 +234,11 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ onNavigate }) => {
             <Layers className="w-5 h-5" />
           </div>
           <h2 className="mt-4 text-lg font-semibold text-slate-900 dark:text-white">
-            02. Empat Zona Publisher
+            02. Zona Banner, Native &amp; Popunder
           </h2>
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-            Tersedia Banner Standar (728x90 / 300x250), Native Banner, Smartlink Direct URL
-            tanpa website, serta Popunder dengan batasan 1x per jam per pengunjung.
+            Tersedia zona Banner Standar (728x90 / 300x250), Native Banner bergambar, serta
+            Popunder dengan batasan 1x per jam per pengunjung.
           </p>
         </div>
 
@@ -233,7 +267,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ onNavigate }) => {
               Ingin melihat iklan berjalan langsung secara real-time?
             </h3>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-              Buka halaman Uji &amp; Panduan untuk mencoba zona Banner, Native, Smartlink, dan Popunder secara langsung.
+              Buka halaman Uji &amp; Panduan untuk mencoba zona Banner Standar, Native Banner, dan
+              Popunder secara langsung.
             </p>
           </div>
         </div>

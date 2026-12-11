@@ -12,6 +12,6 @@ export const DIRTY_DOZEN_CASES = [
   { name: 'Oversized path ID poisoning', path: 'campaigns/' + 'a'.repeat(200), op: 'create', expected: 'PERMISSION_DENIED' },
   { name: 'Forged impressions count on create', path: 'campaigns/c4', op: 'create', expected: 'PERMISSION_DENIED' },
   { name: 'Mutate immutable ownerUid on update', path: 'campaigns/c1', op: 'update', expected: 'PERMISSION_DENIED' },
-  { name: 'Unverified email campaign create', path: 'campaigns/c5', op: 'create', expected: 'PERMISSION_DENIED' },
+  { name: 'Unauthenticated campaign create', path: 'campaigns/c5', op: 'create', expected: 'PERMISSION_DENIED' },
   { name: 'Non-admin delete foreign campaign', path: 'campaigns/c_other', op: 'delete', expected: 'PERMISSION_DENIED' },
 ] as const;

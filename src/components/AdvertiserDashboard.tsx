@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useKielAds } from '../context/KielAdsContext';
 import type { AdFormat, BannerSize, Campaign } from '../types/kielads';
+import { AuthPanel } from './AuthPanel';
 
 export const AdvertiserDashboard: React.FC = () => {
   const {
@@ -22,8 +23,6 @@ export const AdvertiserDashboard: React.FC = () => {
     campaigns,
     loadingData,
     serverSnapshot,
-    signInWithGoogle,
-    signingIn,
     createCampaign,
     updateCampaign,
     toggleCampaignStatus,
@@ -90,23 +89,11 @@ export const AdvertiserDashboard: React.FC = () => {
 
   if (!firebaseUser || !profile) {
     return (
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 sm:p-12 text-center max-w-xl mx-auto">
-        <h2 className="text-2xl font-bold text-slate-900 dark:text-white">
-          Dashboard Advertiser Gratis
-        </h2>
-        <p className="mt-3 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-          Masuk dengan akun Google untuk mendapatkan Unified User ID dan langsung memasang
-          kampanye Banner, Native, maupun Direct Link tanpa biaya deposit.
-        </p>
-        <button
-          type="button"
-          onClick={signInWithGoogle}
-          disabled={signingIn}
-          className="mt-6 inline-flex items-center justify-center rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60 transition-colors min-h-[44px]"
-        >
-          {signingIn ? 'Menghubungkan...' : 'Masuk dengan Google (Gratis)'}
-        </button>
-      </div>
+      <AuthPanel
+        title="Dashboard Advertiser Gratis"
+        subtitle="Daftar atau masuk menggunakan email dan password untuk memperoleh Unified User ID dan langsung memasang kampanye Banner Standar serta Native Banner tanpa deposit."
+        initialMode="register"
+      />
     );
   }
 
@@ -117,14 +104,13 @@ export const AdvertiserDashboard: React.FC = () => {
     setFormError(null);
     setFormSuccess(null);
     if (next === 'banner') setBannerSize('728x90');
-    else if (next === 'native') setBannerSize('native');
-    else setBannerSize('direct');
+    else setBannerSize('native');
   };
 
   const handleUsePresetImage = () => {
     if (format === 'banner') {
       setImageUrl('/src/assets/images/sample_banner_ad_1796974619369.jpg');
-    } else if (format === 'native') {
+    } else {
       setImageUrl('/src/assets/images/sample_native_ad_1796974620317.jpg');
     }
   };
@@ -149,9 +135,9 @@ export const AdvertiserDashboard: React.FC = () => {
         title,
         format,
         targetUrl,
-        imageUrl: format === 'direct' ? '' : imageUrl,
+        imageUrl,
         description: format === 'native' ? description : '',
-        bannerSize: format === 'banner' ? bannerSize : format,
+        bannerSize: format === 'banner' ? bannerSize : 'native',
       });
       setTitle('');
       setTargetUrl('');
@@ -196,12 +182,12 @@ export const AdvertiserDashboard: React.FC = () => {
         title: editTitle,
         format: editFormat,
         targetUrl: editTargetUrl,
-        imageUrl: editFormat === 'direct' ? '' : editImageUrl,
+        imageUrl: editImageUrl,
         description: editFormat === 'native' ? editDescription : '',
-        bannerSize: editFormat === 'banner' ? editBannerSize : editFormat,
+        bannerSize: editFormat === 'banner' ? editBannerSize : 'native',
       });
       setEditingCampaign(null);
-      setFormSuccess(`Perubahan kampanye lolos pemeriksaan keamanan AI dan disimpan. (${reason})`);
+      setFormSuccess(`Perubahan kampanye lolos pemeriksaan keamanan dan disimpan. (${reason})`);
     } catch (err) {
       setEditError(err instanceof Error ? err.message : 'Gagal menyimpan perubahan.');
     } finally {
@@ -215,7 +201,7 @@ export const AdvertiserDashboard: React.FC = () => {
     setFormSuccess(null);
     try {
       await seedSampleCampaigns();
-      setFormSuccess('3 kampanye contoh (Banner, Native, Direct Link) lolos pemeriksaan AI dan aktif.');
+      setFormSuccess('2 kampanye contoh (Banner Standar & Native Banner) lolos pemeriksaan dan aktif.');
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Gagal membuat contoh kampanye.');
     } finally {
@@ -225,8 +211,7 @@ export const AdvertiserDashboard: React.FC = () => {
 
   const formatLabel = (fmt: AdFormat, size: Campaign['bannerSize']) => {
     if (fmt === 'banner') return `Banner Standar (${size})`;
-    if (fmt === 'native') return 'Native Banner';
-    return 'Direct Link / Popunder';
+    return 'Native Banner';
   };
 
   return (
@@ -294,13 +279,12 @@ export const AdvertiserDashboard: React.FC = () => {
             judi, konten dewasa, penipuan, dan malware.
           </p>
 
-          {/* Format Selector Tabs */}
-          <div className="mt-5 grid grid-cols-3 gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 p-1">
+          {/* Format Selector Tabs (Banner & Native Banner only) */}
+          <div className="mt-5 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 p-1">
             {(
               [
-                { id: 'banner', label: 'Banner' },
-                { id: 'native', label: 'Native' },
-                { id: 'direct', label: 'Direct Link' },
+                { id: 'banner', label: 'Banner Standar' },
+                { id: 'native', label: 'Native Banner' },
               ] as const
             ).map((tab) => (
               <button
@@ -388,35 +372,33 @@ export const AdvertiserDashboard: React.FC = () => {
               </div>
             )}
 
-            {format !== 'direct' && (
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label
-                    htmlFor="cmp-img"
-                    className="block text-xs font-medium text-slate-700 dark:text-slate-300"
-                  >
-                    {format === 'banner' ? 'URL Gambar Banner' : 'URL Gambar Thumbnail'}
-                  </label>
-                  <button
-                    type="button"
-                    onClick={handleUsePresetImage}
-                    className="text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline"
-                  >
-                    Gunakan Gambar Contoh
-                  </button>
-                </div>
-                <input
-                  id="cmp-img"
-                  type="text"
-                  required
-                  maxLength={500}
-                  value={imageUrl}
-                  onChange={(e) => setImageUrl(e.target.value)}
-                  placeholder="https://domain.com/banner-728x90.jpg"
-                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
-                />
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label
+                  htmlFor="cmp-img"
+                  className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                >
+                  {format === 'banner' ? 'URL Gambar Banner' : 'URL Gambar Thumbnail'}
+                </label>
+                <button
+                  type="button"
+                  onClick={handleUsePresetImage}
+                  className="text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline"
+                >
+                  Gunakan Gambar Contoh
+                </button>
               </div>
-            )}
+              <input
+                id="cmp-img"
+                type="text"
+                required
+                maxLength={500}
+                value={imageUrl}
+                onChange={(e) => setImageUrl(e.target.value)}
+                placeholder="https://domain.com/banner-728x90.jpg"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </div>
 
             <div>
               <label
@@ -488,7 +470,7 @@ export const AdvertiserDashboard: React.FC = () => {
               </div>
 
               <div className="flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 p-1">
-                {(['all', 'banner', 'native', 'direct'] as const).map((f) => (
+                {(['all', 'banner', 'native'] as const).map((f) => (
                   <button
                     key={f}
                     type="button"
@@ -499,7 +481,7 @@ export const AdvertiserDashboard: React.FC = () => {
                         : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
-                    {f === 'all' ? 'Semua' : f === 'banner' ? 'Banner' : f === 'native' ? 'Native' : 'Direct'}
+                    {f === 'all' ? 'Semua' : f === 'banner' ? 'Banner' : 'Native'}
                   </button>
                 ))}
               </div>
@@ -522,8 +504,8 @@ export const AdvertiserDashboard: React.FC = () => {
                   Belum ada kampanye pada filter ini
                 </p>
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  Buat kampanye baru di formulir sebelah kiri, atau isi 3 contoh kampanye aktif
-                  untuk langsung menguji Ad Server Engine.
+                  Buat kampanye baru di formulir sebelah kiri, atau isi 2 contoh kampanye aktif
+                  (Banner &amp; Native) untuk langsung menguji Ad Server Engine.
                 </p>
                 {campaigns.length === 0 && (
                   <button
@@ -533,7 +515,7 @@ export const AdvertiserDashboard: React.FC = () => {
                     className="mt-4 inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-4 py-2 text-xs font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors min-h-[40px]"
                   >
                     <Sparkles className="w-3.5 h-3.5 text-blue-700" />
-                    <span>{seeding ? 'Memeriksa & Membuat...' : 'Isi 3 Contoh Kampanye Aktif'}</span>
+                    <span>{seeding ? 'Memeriksa & Membuat...' : 'Isi 2 Contoh Kampanye Aktif'}</span>
                   </button>
                 )}
               </div>
@@ -632,7 +614,7 @@ export const AdvertiserDashboard: React.FC = () => {
         </section>
       </div>
 
-      {/* Edit Campaign Modal (also moderated by Gemini AI) */}
+      {/* Edit Campaign Modal */}
       {editingCampaign && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
           <div className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xl max-h-[90vh] overflow-y-auto">
@@ -709,21 +691,19 @@ export const AdvertiserDashboard: React.FC = () => {
                 </div>
               )}
 
-              {editFormat !== 'direct' && (
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                    URL Gambar
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={500}
-                    value={editImageUrl}
-                    onChange={(e) => setEditImageUrl(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
-                  />
-                </div>
-              )}
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                  URL Gambar
+                </label>
+                <input
+                  type="text"
+                  required
+                  maxLength={500}
+                  value={editImageUrl}
+                  onChange={(e) => setEditImageUrl(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                />
+              </div>
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">

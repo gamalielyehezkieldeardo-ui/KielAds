@@ -1,5 +1,5 @@
-export type AdFormat = 'banner' | 'native' | 'direct';
-export type BannerSize = '728x90' | '300x250' | 'native' | 'direct';
+export type AdFormat = 'banner' | 'native';
+export type BannerSize = '728x90' | '300x250' | 'native';
 export type CampaignStatus = 'active' | 'paused';
 export type AppTab = 'overview' | 'advertiser' | 'publisher' | 'tester' | 'admin';
 
@@ -40,13 +40,12 @@ export interface PublisherStat {
   impressions: number;
   clicks: number;
   popunders: number;
-  smartlinks: number;
   lastActiveAt: string;
 }
 
 export interface AdEventLog {
   id: string;
-  type: 'impression' | 'click' | 'smartlink' | 'popunder';
+  type: 'impression' | 'click' | 'popunder';
   campaignId: string;
   campaignTitle: string;
   format: AdFormat;

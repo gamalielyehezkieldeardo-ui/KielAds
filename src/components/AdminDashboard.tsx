@@ -203,7 +203,7 @@ export const AdminDashboard: React.FC = () => {
               Log Penolakan Iklan oleh AI ({rejectionLogs.length})
             </h2>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-              Riwayat iklan yang otomatis diblokir oleh Gemini AI sebelum masuk ke database.
+              Riwayat iklan yang otomatis diblokir oleh sistem keamanan sebelum masuk ke database.
             </p>
           </div>
         </div>

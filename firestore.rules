@@ -57,11 +57,11 @@ service cloud.firestore {
         && isValidId(data.ownerUid)
         && data.advertiserCode is string && data.advertiserCode.size() >= 5 && data.advertiserCode.size() <= 32 && data.advertiserCode.matches('^KA-[A-Z0-9]+$')
         && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
-        && data.format in ['banner', 'native', 'direct']
+        && data.format in ['banner', 'native']
         && data.targetUrl is string && data.targetUrl.size() >= 10 && data.targetUrl.size() <= 500 && data.targetUrl.matches('^https?://.+')
         && data.imageUrl is string && data.imageUrl.size() <= 500
         && data.description is string && data.description.size() <= 240
-        && data.bannerSize in ['728x90', '300x250', 'native', 'direct']
+        && data.bannerSize in ['728x90', '300x250', 'native']
         && data.status in ['active', 'paused']
         && data.impressions is int && data.impressions >= 0
         && data.clicks is int && data.clicks >= 0
@@ -81,7 +81,7 @@ service cloud.firestore {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isAdmin();
       allow create: if isValidId(userId)
-        && isVerified()
+        && isSignedIn()
         && isOwner(userId)
         && isValidUserProfile(incoming())
         && incoming().uid == userId
@@ -90,7 +90,7 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(userId)
-        && isVerified()
+        && isSignedIn()
         && isValidUserProfile(incoming())
         && incoming().uid == existing().uid
         && incoming().userCode == existing().userCode
@@ -114,7 +114,7 @@ service cloud.firestore {
         || (isSignedIn() && existing().ownerUid == request.auth.uid)
         || isAdmin();
       allow create: if isValidId(campaignId)
-        && isVerified()
+        && isSignedIn()
         && isValidCampaign(incoming())
         && incoming().id == campaignId
         && incoming().ownerUid == request.auth.uid
@@ -125,7 +125,7 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && exists(/databases/$(database)/documents/users/$(request.auth.uid));
       allow update: if isValidId(campaignId)
-        && isVerified()
+        && isSignedIn()
         && isValidCampaign(incoming())
         && incoming().id == existing().id
         && incoming().ownerUid == existing().ownerUid
@@ -139,7 +139,7 @@ service cloud.firestore {
           (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'format', 'targetUrl', 'imageUrl', 'description', 'bannerSize', 'status', 'updatedAt']))
         );
       allow delete: if isValidId(campaignId)
-        && isVerified()
+        && isSignedIn()
         && (existing().ownerUid == request.auth.uid || isAdmin());
     }
 
