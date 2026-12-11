@@ -570,11 +570,8 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (!/^https?:\/\/.+/i.test(targetUrl)) {
       throw new Error('URL Tujuan harus diawali http:// atau https://');
     }
-    if (
-      imageUrl.length > 0 &&
-      !/^(https?:\/\/.+|\/src\/assets\/.+)/i.test(imageUrl)
-    ) {
-      throw new Error('URL Gambar harus berupa tautan http:// atau https://');
+    if (imageUrl.length > 0 && !/^(https?:\/\/.+|\/src\/assets\/.+)/i.test(imageUrl)) {
+      throw new Error('URL Gambar harus diawali http:// atau https://');
     }
 
     return { title, targetUrl, imageUrl, description };

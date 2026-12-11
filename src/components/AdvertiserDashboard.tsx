@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  Image as ImageIcon,
   Pause,
   Pencil,
   Play,
@@ -15,6 +16,68 @@ import {
 import { useKielAds } from '../context/KielAdsContext';
 import type { AdFormat, BannerSize, Campaign } from '../types/kielads';
 import { AuthPanel } from './AuthPanel';
+
+const GITHUB_URL_HINT =
+  'Direkomendasikan: Untuk mengubah gambar Anda menjadi URL, direkomendasikan memakai GitHub yang gratis sudah cukup.';
+
+const LiveImagePreview: React.FC<{
+  url: string;
+  format: AdFormat;
+  bannerSize: BannerSize;
+}> = ({ url, format, bannerSize }) => {
+  const trimmed = url.trim();
+  const isValidCandidate = /^(https?:\/\/.+|\/src\/assets\/.+)/i.test(trimmed);
+  const [loadState, setLoadState] = useState<'idle' | 'loaded' | 'error'>('idle');
+
+  useEffect(() => {
+    setLoadState('idle');
+  }, [trimmed]);
+
+  if (!trimmed) return null;
+
+  return (
+    <div className="mt-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-2.5">
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+          <ImageIcon className="w-3.5 h-3.5 text-blue-700 dark:text-blue-400" />
+          <span>Pratinjau Gambar Otomatis</span>
+        </span>
+        {loadState === 'loaded' && (
+          <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+            Gambar valid
+          </span>
+        )}
+      </div>
+
+      {!isValidCandidate ? (
+        <div className="rounded-md border border-dashed border-slate-200 dark:border-slate-800 px-3 py-4 text-center text-xs text-slate-500 dark:text-slate-400">
+          Masukkan URL gambar lengkap yang diawali http:// atau https:// untuk melihat pratinjau.
+        </div>
+      ) : loadState === 'error' ? (
+        <div className="rounded-md border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 px-3 py-3 text-xs text-amber-800 dark:text-amber-300">
+          Gambar belum dapat dimuat dari URL ini. Pastikan tautan mengarah langsung ke file gambar (JPG/PNG/WebP).
+        </div>
+      ) : (
+        <div className="overflow-hidden rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-center">
+          <img
+            src={trimmed}
+            alt="Pratinjau gambar iklan"
+            referrerPolicy="no-referrer"
+            onLoad={() => setLoadState('loaded')}
+            onError={() => setLoadState('error')}
+            className={
+              format === 'banner'
+                ? bannerSize === '300x250'
+                  ? 'w-full max-w-[300px] h-[180px] object-cover'
+                  : 'w-full h-[90px] object-cover'
+                : 'w-full h-36 object-cover'
+            }
+          />
+        </div>
+      )}
+    </div>
+  );
+};
 
 export const AdvertiserDashboard: React.FC = () => {
   const {
@@ -108,11 +171,12 @@ export const AdvertiserDashboard: React.FC = () => {
   };
 
   const handleUsePresetImage = () => {
-    if (format === 'banner') {
-      setImageUrl('/src/assets/images/sample_banner_ad_1796974619369.jpg');
-    } else {
-      setImageUrl('/src/assets/images/sample_native_ad_1796974620317.jpg');
-    }
+    const assetPath =
+      format === 'banner'
+        ? '/src/assets/images/sample_banner_ad_1796974619369.jpg'
+        : '/src/assets/images/sample_native_ad_1796974620317.jpg';
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    setImageUrl(origin ? `${origin}${assetPath}` : assetPath);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -157,7 +221,11 @@ export const AdvertiserDashboard: React.FC = () => {
     setEditBannerSize(c.bannerSize);
     setEditTitle(c.title);
     setEditTargetUrl(c.targetUrl);
-    setEditImageUrl(c.imageUrl);
+    const normalizedImage =
+      c.imageUrl.startsWith('/') && typeof window !== 'undefined'
+        ? `${window.location.origin}${c.imageUrl}`
+        : c.imageUrl;
+    setEditImageUrl(normalizedImage);
     setEditDescription(c.description);
     setEditError(null);
   };
@@ -390,13 +458,21 @@ export const AdvertiserDashboard: React.FC = () => {
               </div>
               <input
                 id="cmp-img"
-                type="text"
+                type="url"
                 required
                 maxLength={500}
                 value={imageUrl}
                 onChange={(e) => setImageUrl(e.target.value)}
-                placeholder="https://domain.com/banner-728x90.jpg"
+                placeholder="https://raw.githubusercontent.com/username/repo/main/banner.jpg"
                 className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+              <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+                {GITHUB_URL_HINT}
+              </p>
+              <LiveImagePreview
+                url={imageUrl}
+                format={format}
+                bannerSize={format === 'banner' ? bannerSize : 'native'}
               />
             </div>
 
@@ -692,16 +768,29 @@ export const AdvertiserDashboard: React.FC = () => {
               )}
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                  URL Gambar
+                <label
+                  htmlFor="edit-cmp-img"
+                  className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                >
+                  {editFormat === 'banner' ? 'URL Gambar Banner' : 'URL Gambar Thumbnail'}
                 </label>
                 <input
-                  type="text"
+                  id="edit-cmp-img"
+                  type="url"
                   required
                   maxLength={500}
                   value={editImageUrl}
                   onChange={(e) => setEditImageUrl(e.target.value)}
+                  placeholder="https://raw.githubusercontent.com/username/repo/main/banner.jpg"
                   className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                />
+                <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+                  {GITHUB_URL_HINT}
+                </p>
+                <LiveImagePreview
+                  url={editImageUrl}
+                  format={editFormat}
+                  bannerSize={editFormat === 'banner' ? editBannerSize : 'native'}
                 />
               </div>
 
