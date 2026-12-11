@@ -52,16 +52,17 @@ service cloud.firestore {
 
     function isValidCampaign(data) {
       return data.keys().hasAll(['id', 'ownerUid', 'advertiserCode', 'title', 'format', 'targetUrl', 'imageUrl', 'description', 'bannerSize', 'status', 'impressions', 'clicks', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'ownerUid', 'advertiserCode', 'title', 'format', 'targetUrl', 'imageUrl', 'description', 'bannerSize', 'status', 'impressions', 'clicks', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerUid', 'advertiserCode', 'title', 'format', 'type', 'targetUrl', 'imageUrl', 'description', 'bannerSize', 'status', 'impressions', 'clicks', 'createdAt', 'updatedAt'])
         && isValidId(data.id)
         && isValidId(data.ownerUid)
         && data.advertiserCode is string && data.advertiserCode.size() >= 5 && data.advertiserCode.size() <= 32 && data.advertiserCode.matches('^KA-[A-Z0-9]+$')
         && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
-        && data.format in ['banner', 'native']
+        && data.format in ['banner', 'native', 'popunder']
+        && (!('type' in data) || data.type in ['banner', 'native', 'popunder'])
         && data.targetUrl is string && data.targetUrl.size() >= 10 && data.targetUrl.size() <= 500 && data.targetUrl.matches('^https?://.+')
         && data.imageUrl is string && data.imageUrl.size() <= 500
         && data.description is string && data.description.size() <= 240
-        && data.bannerSize in ['728x90', '300x250', 'native']
+        && data.bannerSize in ['728x90', '300x250', 'native', 'popunder']
         && data.status in ['active', 'paused']
         && data.impressions is int && data.impressions >= 0
         && data.clicks is int && data.clicks >= 0
@@ -135,8 +136,8 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          (existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'format', 'targetUrl', 'imageUrl', 'description', 'bannerSize', 'status', 'updatedAt'])) ||
-          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'format', 'targetUrl', 'imageUrl', 'description', 'bannerSize', 'status', 'updatedAt']))
+          (existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'format', 'type', 'targetUrl', 'imageUrl', 'description', 'bannerSize', 'status', 'updatedAt'])) ||
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'format', 'type', 'targetUrl', 'imageUrl', 'description', 'bannerSize', 'status', 'updatedAt']))
         );
       allow delete: if isValidId(campaignId)
         && isSignedIn()

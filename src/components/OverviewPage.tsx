@@ -46,8 +46,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ onNavigate }) => {
             </h1>
             <p className="mt-4 text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl">
               KielAds menyatukan peran Advertiser dan Publisher dalam satu ID akun unik. Pasang
-              kampanye Banner Standar dan Native Banner yang langsung aktif tanpa deposit, atau
-              tempelkan kode zona iklan siap pakai di HTML, Blogger, dan WordPress.
+              kampanye Banner Standar, Native Banner, dan Popunder yang langsung aktif tanpa deposit,
+              atau tempelkan kode zona iklan siap pakai di HTML, Blogger, dan WordPress.
             </p>
           </div>
 

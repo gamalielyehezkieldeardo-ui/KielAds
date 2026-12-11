@@ -1,5 +1,5 @@
-export type AdFormat = 'banner' | 'native';
-export type BannerSize = '728x90' | '300x250' | 'native';
+export type AdFormat = 'banner' | 'native' | 'popunder';
+export type BannerSize = '728x90' | '300x250' | 'native' | 'popunder';
 export type CampaignStatus = 'active' | 'paused';
 export type AppTab = 'overview' | 'advertiser' | 'publisher' | 'tester' | 'admin';
 
@@ -20,6 +20,7 @@ export interface Campaign {
   advertiserCode: string;
   title: string;
   format: AdFormat;
+  type?: AdFormat;
   targetUrl: string;
   imageUrl: string;
   description: string;

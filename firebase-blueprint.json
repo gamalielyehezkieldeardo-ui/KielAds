@@ -70,7 +70,11 @@
         },
         "format": {
           "type": "string",
-          "enum": ["banner", "native"]
+          "enum": ["banner", "native", "popunder"]
+        },
+        "type": {
+          "type": "string",
+          "enum": ["banner", "native", "popunder"]
         },
         "targetUrl": {
           "type": "string",
@@ -88,7 +92,7 @@
         },
         "bannerSize": {
           "type": "string",
-          "enum": ["728x90", "300x250", "native"]
+          "enum": ["728x90", "300x250", "native", "popunder"]
         },
         "status": {
           "type": "string",

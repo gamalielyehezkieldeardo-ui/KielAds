@@ -154,7 +154,7 @@ export const AdvertiserDashboard: React.FC = () => {
     return (
       <AuthPanel
         title="Dashboard Advertiser Gratis"
-        subtitle="Daftar atau masuk menggunakan email dan password untuk memperoleh Unified User ID dan langsung memasang kampanye Banner Standar serta Native Banner tanpa deposit."
+        subtitle="Daftar atau masuk menggunakan email dan password untuk memperoleh Unified User ID dan langsung memasang kampanye Banner Standar, Native Banner, maupun Popunder tanpa deposit."
         initialMode="register"
       />
     );
@@ -166,11 +166,19 @@ export const AdvertiserDashboard: React.FC = () => {
     setFormat(next);
     setFormError(null);
     setFormSuccess(null);
-    if (next === 'banner') setBannerSize('728x90');
-    else setBannerSize('native');
+    if (next === 'banner') {
+      setBannerSize('728x90');
+    } else if (next === 'native') {
+      setBannerSize('native');
+    } else {
+      setBannerSize('popunder');
+      setImageUrl('');
+      setDescription('');
+    }
   };
 
   const handleUsePresetImage = () => {
+    if (format === 'popunder') return;
     const assetPath =
       format === 'banner'
         ? '/src/assets/images/sample_banner_ad_1796974619369.jpg'
@@ -199,9 +207,9 @@ export const AdvertiserDashboard: React.FC = () => {
         title,
         format,
         targetUrl,
-        imageUrl,
+        imageUrl: format === 'popunder' ? '' : imageUrl,
         description: format === 'native' ? description : '',
-        bannerSize: format === 'banner' ? bannerSize : 'native',
+        bannerSize: format === 'banner' ? bannerSize : format === 'popunder' ? 'popunder' : 'native',
       });
       setTitle('');
       setTargetUrl('');
@@ -250,9 +258,10 @@ export const AdvertiserDashboard: React.FC = () => {
         title: editTitle,
         format: editFormat,
         targetUrl: editTargetUrl,
-        imageUrl: editImageUrl,
+        imageUrl: editFormat === 'popunder' ? '' : editImageUrl,
         description: editFormat === 'native' ? editDescription : '',
-        bannerSize: editFormat === 'banner' ? editBannerSize : 'native',
+        bannerSize:
+          editFormat === 'banner' ? editBannerSize : editFormat === 'popunder' ? 'popunder' : 'native',
       });
       setEditingCampaign(null);
       setFormSuccess(`Perubahan kampanye lolos pemeriksaan keamanan dan disimpan. (${reason})`);
@@ -269,7 +278,9 @@ export const AdvertiserDashboard: React.FC = () => {
     setFormSuccess(null);
     try {
       await seedSampleCampaigns();
-      setFormSuccess('2 kampanye contoh (Banner Standar & Native Banner) lolos pemeriksaan dan aktif.');
+      setFormSuccess(
+        '3 kampanye contoh (Banner Standar, Native Banner & Popunder) lolos pemeriksaan dan aktif.'
+      );
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Gagal membuat contoh kampanye.');
     } finally {
@@ -279,6 +290,7 @@ export const AdvertiserDashboard: React.FC = () => {
 
   const formatLabel = (fmt: AdFormat, size: Campaign['bannerSize']) => {
     if (fmt === 'banner') return `Banner Standar (${size})`;
+    if (fmt === 'popunder') return 'Popunder';
     return 'Native Banner';
   };
 
@@ -347,12 +359,13 @@ export const AdvertiserDashboard: React.FC = () => {
             judi, konten dewasa, penipuan, dan malware.
           </p>
 
-          {/* Format Selector Tabs (Banner & Native Banner only) */}
-          <div className="mt-5 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 p-1">
+          {/* Format Selector Tabs (Banner, Native Banner & Popunder) */}
+          <div className="mt-5 grid grid-cols-3 gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 p-1">
             {(
               [
-                { id: 'banner', label: 'Banner Standar' },
+                { id: 'banner', label: 'Banner' },
                 { id: 'native', label: 'Native Banner' },
+                { id: 'popunder', label: 'Popunder' },
               ] as const
             ).map((tab) => (
               <button
@@ -389,6 +402,8 @@ export const AdvertiserDashboard: React.FC = () => {
                 placeholder={
                   format === 'native'
                     ? 'Contoh: 5 Cara Mempercepat Website WordPress'
+                    : format === 'popunder'
+                    ? 'Contoh: Promo Landing Page Popunder'
                     : 'Contoh: Promo Hosting Cloud Gratis'
                 }
                 className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
@@ -440,41 +455,50 @@ export const AdvertiserDashboard: React.FC = () => {
               </div>
             )}
 
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label
-                  htmlFor="cmp-img"
-                  className="block text-xs font-medium text-slate-700 dark:text-slate-300"
-                >
-                  {format === 'banner' ? 'URL Gambar Banner' : 'URL Gambar Thumbnail'}
-                </label>
-                <button
-                  type="button"
-                  onClick={handleUsePresetImage}
-                  className="text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline"
-                >
-                  Gunakan Gambar Contoh
-                </button>
+            {format !== 'popunder' && (
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label
+                    htmlFor="cmp-img"
+                    className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                  >
+                    {format === 'banner' ? 'URL Gambar Banner' : 'URL Gambar Thumbnail'}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleUsePresetImage}
+                    className="text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline"
+                  >
+                    Gunakan Gambar Contoh
+                  </button>
+                </div>
+                <input
+                  id="cmp-img"
+                  type="url"
+                  required
+                  maxLength={500}
+                  value={imageUrl}
+                  onChange={(e) => setImageUrl(e.target.value)}
+                  placeholder="https://raw.githubusercontent.com/username/repo/main/banner.jpg"
+                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                />
+                <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+                  {GITHUB_URL_HINT}
+                </p>
+                <LiveImagePreview
+                  url={imageUrl}
+                  format={format}
+                  bannerSize={format === 'banner' ? bannerSize : 'native'}
+                />
               </div>
-              <input
-                id="cmp-img"
-                type="url"
-                required
-                maxLength={500}
-                value={imageUrl}
-                onChange={(e) => setImageUrl(e.target.value)}
-                placeholder="https://raw.githubusercontent.com/username/repo/main/banner.jpg"
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
-              />
-              <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-                {GITHUB_URL_HINT}
+            )}
+
+            {format === 'popunder' && (
+              <p className="rounded-lg border border-blue-200 dark:border-blue-900/60 bg-blue-50/70 dark:bg-blue-950/30 px-3.5 py-2.5 text-xs text-blue-800 dark:text-blue-200">
+                Format Popunder otomatis membuka URL Tujuan pada tab baru melalui kode{' '}
+                <code className="font-mono">popunder.js</code> milik Publisher tanpa memerlukan gambar atau deskripsi.
               </p>
-              <LiveImagePreview
-                url={imageUrl}
-                format={format}
-                bannerSize={format === 'banner' ? bannerSize : 'native'}
-              />
-            </div>
+            )}
 
             <div>
               <label
@@ -546,7 +570,7 @@ export const AdvertiserDashboard: React.FC = () => {
               </div>
 
               <div className="flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 p-1">
-                {(['all', 'banner', 'native'] as const).map((f) => (
+                {(['all', 'banner', 'native', 'popunder'] as const).map((f) => (
                   <button
                     key={f}
                     type="button"
@@ -557,7 +581,7 @@ export const AdvertiserDashboard: React.FC = () => {
                         : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
-                    {f === 'all' ? 'Semua' : f === 'banner' ? 'Banner' : 'Native'}
+                    {f === 'all' ? 'Semua' : f === 'banner' ? 'Banner' : f === 'native' ? 'Native' : 'Popunder'}
                   </button>
                 ))}
               </div>
@@ -580,8 +604,8 @@ export const AdvertiserDashboard: React.FC = () => {
                   Belum ada kampanye pada filter ini
                 </p>
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  Buat kampanye baru di formulir sebelah kiri, atau isi 2 contoh kampanye aktif
-                  (Banner &amp; Native) untuk langsung menguji Ad Server Engine.
+                  Buat kampanye baru di formulir sebelah kiri, atau isi 3 contoh kampanye aktif
+                  (Banner, Native &amp; Popunder) untuk langsung menguji Ad Server Engine.
                 </p>
                 {campaigns.length === 0 && (
                   <button
@@ -591,7 +615,7 @@ export const AdvertiserDashboard: React.FC = () => {
                     className="mt-4 inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-4 py-2 text-xs font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors min-h-[40px]"
                   >
                     <Sparkles className="w-3.5 h-3.5 text-blue-700" />
-                    <span>{seeding ? 'Memeriksa & Membuat...' : 'Isi 2 Contoh Kampanye Aktif'}</span>
+                    <span>{seeding ? 'Memeriksa & Membuat...' : 'Isi 3 Contoh Kampanye Aktif'}</span>
                   </button>
                 )}
               </div>
@@ -767,32 +791,34 @@ export const AdvertiserDashboard: React.FC = () => {
                 </div>
               )}
 
-              <div>
-                <label
-                  htmlFor="edit-cmp-img"
-                  className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
-                >
-                  {editFormat === 'banner' ? 'URL Gambar Banner' : 'URL Gambar Thumbnail'}
-                </label>
-                <input
-                  id="edit-cmp-img"
-                  type="url"
-                  required
-                  maxLength={500}
-                  value={editImageUrl}
-                  onChange={(e) => setEditImageUrl(e.target.value)}
-                  placeholder="https://raw.githubusercontent.com/username/repo/main/banner.jpg"
-                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
-                />
-                <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-                  {GITHUB_URL_HINT}
-                </p>
-                <LiveImagePreview
-                  url={editImageUrl}
-                  format={editFormat}
-                  bannerSize={editFormat === 'banner' ? editBannerSize : 'native'}
-                />
-              </div>
+              {editFormat !== 'popunder' && (
+                <div>
+                  <label
+                    htmlFor="edit-cmp-img"
+                    className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                  >
+                    {editFormat === 'banner' ? 'URL Gambar Banner' : 'URL Gambar Thumbnail'}
+                  </label>
+                  <input
+                    id="edit-cmp-img"
+                    type="url"
+                    required
+                    maxLength={500}
+                    value={editImageUrl}
+                    onChange={(e) => setEditImageUrl(e.target.value)}
+                    placeholder="https://raw.githubusercontent.com/username/repo/main/banner.jpg"
+                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  />
+                  <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+                    {GITHUB_URL_HINT}
+                  </p>
+                  <LiveImagePreview
+                    url={editImageUrl}
+                    format={editFormat}
+                    bannerSize={editFormat === 'banner' ? editBannerSize : 'native'}
+                  />
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">

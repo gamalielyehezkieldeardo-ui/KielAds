@@ -225,19 +225,33 @@ async function startServer() {
       return;
     }
 
-    const format: AdFormat = body.format === 'native' ? 'native' : 'banner';
+    const format: AdFormat =
+      body.format === 'native'
+        ? 'native'
+        : body.format === 'popunder'
+        ? 'popunder'
+        : 'banner';
+    const campaignType: AdFormat =
+      body.type === 'native' || body.type === 'popunder' || body.type === 'banner'
+        ? body.type
+        : format;
     const bannerSize: BannerSize =
       body.bannerSize === '728x90' ||
       body.bannerSize === '300x250' ||
-      body.bannerSize === 'native'
+      body.bannerSize === 'native' ||
+      body.bannerSize === 'popunder'
         ? body.bannerSize
         : format === 'banner'
         ? '728x90'
+        : format === 'popunder'
+        ? 'popunder'
         : 'native';
 
     const cleanImageUrl =
-      typeof body.imageUrl === 'string' &&
-      (isSafeHttpUrl(body.imageUrl) || body.imageUrl.startsWith('/src/assets/'))
+      format === 'popunder'
+        ? ''
+        : typeof body.imageUrl === 'string' &&
+          (isSafeHttpUrl(body.imageUrl) || body.imageUrl.startsWith('/src/assets/'))
         ? body.imageUrl.slice(0, 500)
         : '';
 
@@ -250,9 +264,13 @@ async function startServer() {
           : `KA-${caller.uid.slice(0, 8).toUpperCase()}`,
       title: body.title.slice(0, 120),
       format,
+      type: campaignType,
       targetUrl: body.targetUrl.slice(0, 500),
       imageUrl: cleanImageUrl,
-      description: typeof body.description === 'string' ? body.description.slice(0, 240) : '',
+      description:
+        format === 'native' && typeof body.description === 'string'
+          ? body.description.slice(0, 240)
+          : '',
       bannerSize,
       status: body.status === 'paused' ? 'paused' : 'active',
     });
@@ -283,18 +301,32 @@ async function startServer() {
       const ownerUid = typeof item.ownerUid === 'string' ? item.ownerUid : caller.uid;
       if (ownerUid !== caller.uid && !isAdminCaller) continue;
 
-      const format: AdFormat = item.format === 'native' ? 'native' : 'banner';
+      const format: AdFormat =
+        item.format === 'native'
+          ? 'native'
+          : item.format === 'popunder'
+          ? 'popunder'
+          : 'banner';
+      const campaignType: AdFormat =
+        item.type === 'native' || item.type === 'popunder' || item.type === 'banner'
+          ? item.type
+          : format;
       const bannerSize: BannerSize =
         item.bannerSize === '728x90' ||
         item.bannerSize === '300x250' ||
-        item.bannerSize === 'native'
+        item.bannerSize === 'native' ||
+        item.bannerSize === 'popunder'
           ? item.bannerSize
           : format === 'banner'
           ? '728x90'
+          : format === 'popunder'
+          ? 'popunder'
           : 'native';
       const cleanImageUrl =
-        typeof item.imageUrl === 'string' &&
-        (isSafeHttpUrl(item.imageUrl) || item.imageUrl.startsWith('/src/assets/'))
+        format === 'popunder'
+          ? ''
+          : typeof item.imageUrl === 'string' &&
+            (isSafeHttpUrl(item.imageUrl) || item.imageUrl.startsWith('/src/assets/'))
           ? item.imageUrl.slice(0, 500)
           : '';
 
@@ -307,9 +339,13 @@ async function startServer() {
             : `KA-${ownerUid.slice(0, 8).toUpperCase()}`,
         title: item.title.slice(0, 120),
         format,
+        type: campaignType,
         targetUrl: item.targetUrl.slice(0, 500),
         imageUrl: cleanImageUrl,
-        description: typeof item.description === 'string' ? item.description.slice(0, 240) : '',
+        description:
+          format === 'native' && typeof item.description === 'string'
+            ? item.description.slice(0, 240)
+            : '',
         bannerSize,
         status: item.status === 'paused' ? 'paused' : 'active',
       });
@@ -352,7 +388,12 @@ async function startServer() {
       typeof req.body?.description === 'string' ? req.body.description.trim().slice(0, 240) : '';
     const targetUrl =
       typeof req.body?.targetUrl === 'string' ? req.body.targetUrl.trim().slice(0, 500) : '';
-    const format: AdFormat = req.body?.format === 'native' ? 'native' : 'banner';
+    const format: AdFormat =
+      req.body?.format === 'native'
+        ? 'native'
+        : req.body?.format === 'popunder'
+        ? 'popunder'
+        : 'banner';
     const action: 'create' | 'edit' = req.body?.action === 'edit' ? 'edit' : 'create';
     const advertiserCode =
       typeof req.body?.advertiserCode === 'string' && /^KA-[A-Z0-9]+$/.test(req.body.advertiserCode)

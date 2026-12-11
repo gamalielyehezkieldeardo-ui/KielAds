@@ -367,7 +367,9 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
       async (snapshot) => {
         const list: Campaign[] = snapshot.docs
           .map((d) => d.data() as Campaign)
-          .filter((c) => c.format === 'banner' || c.format === 'native');
+          .filter(
+            (c) => c.format === 'banner' || c.format === 'native' || c.format === 'popunder'
+          );
         setCampaigns(list);
         setLoadingData(false);
 
@@ -424,7 +426,9 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
       async (snapshot) => {
         const list = snapshot.docs
           .map((d) => d.data() as Campaign)
-          .filter((c) => c.format === 'banner' || c.format === 'native');
+          .filter(
+            (c) => c.format === 'banner' || c.format === 'native' || c.format === 'popunder'
+          );
         setAllCampaigns(list);
         if (list.length > 0) {
           try {
@@ -563,8 +567,8 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const validateCampaignInput = (input: CreateCampaignInput) => {
     const title = input.title.trim().slice(0, 120);
     const targetUrl = input.targetUrl.trim().slice(0, 500);
-    const imageUrl = input.imageUrl.trim().slice(0, 500);
-    const description = input.description.trim().slice(0, 240);
+    const imageUrl = input.format === 'popunder' ? '' : input.imageUrl.trim().slice(0, 500);
+    const description = input.format === 'native' ? input.description.trim().slice(0, 240) : '';
 
     if (title.length < 2) throw new Error('Judul kampanye minimal 2 karakter.');
     if (!/^https?:\/\/.+/i.test(targetUrl)) {
@@ -600,6 +604,7 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
         advertiserCode: profile.userCode,
         title,
         format: input.format,
+        type: input.format,
         targetUrl,
         imageUrl,
         description,
@@ -628,6 +633,7 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
             advertiserCode: profile.userCode,
             title,
             format: input.format,
+            type: input.format,
             targetUrl,
             imageUrl,
             description,
@@ -664,6 +670,7 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
         await updateDoc(doc(db, 'campaigns', campaign.id), {
           title,
           format: input.format,
+          type: input.format,
           targetUrl,
           imageUrl,
           description,
@@ -683,6 +690,7 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
             ...campaign,
             title,
             format: input.format,
+            type: input.format,
             targetUrl,
             imageUrl,
             description,
@@ -761,6 +769,14 @@ export const KielAdsProvider: React.FC<{ children: React.ReactNode }> = ({ child
         description:
           'Optimalkan kecepatan muat halaman Blogger dan WordPress hingga 3x lebih responsif tanpa biaya tambahan.',
         bannerSize: 'native',
+      },
+      {
+        title: 'Promo Landing Page Gratis — KielAds Popunder',
+        format: 'popunder',
+        targetUrl: 'https://example.com/kielads-popunder-promo',
+        imageUrl: '',
+        description: '',
+        bannerSize: 'popunder',
       },
     ];
 

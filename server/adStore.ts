@@ -2,8 +2,8 @@ import fs from 'fs';
 import path from 'path';
 import { EventEmitter } from 'events';
 
-export type AdFormat = 'banner' | 'native';
-export type BannerSize = '728x90' | '300x250' | 'native';
+export type AdFormat = 'banner' | 'native' | 'popunder';
+export type BannerSize = '728x90' | '300x250' | 'native' | 'popunder';
 export type CampaignStatus = 'active' | 'paused';
 
 export interface ServerCampaign {
@@ -12,6 +12,7 @@ export interface ServerCampaign {
   advertiserCode: string;
   title: string;
   format: AdFormat;
+  type?: AdFormat;
   targetUrl: string;
   imageUrl: string;
   description: string;
@@ -96,7 +97,7 @@ class AdStore extends EventEmitter {
         const cleanCampaigns: Record<string, ServerCampaign> = {};
         if (parsed.campaigns && typeof parsed.campaigns === 'object') {
           for (const [id, c] of Object.entries(parsed.campaigns)) {
-            if (c && (c.format === 'banner' || c.format === 'native')) {
+            if (c && (c.format === 'banner' || c.format === 'native' || c.format === 'popunder')) {
               cleanCampaigns[id] = c;
             }
           }
@@ -122,7 +123,7 @@ class AdStore extends EventEmitter {
           publisherStats: cleanPubStats,
           recentEvents: Array.isArray(parsed.recentEvents)
             ? parsed.recentEvents
-                .filter((ev) => ev && (ev.format === 'banner' || ev.format === 'native'))
+                .filter((ev) => ev && (ev.format === 'banner' || ev.format === 'native' || ev.format === 'popunder'))
                 .slice(0, 50)
             : [],
           rejectionLogs: Array.isArray(parsed.rejectionLogs) ? parsed.rejectionLogs.slice(0, 100) : [],
@@ -194,16 +195,24 @@ class AdStore extends EventEmitter {
         if (!f) continue;
         const id = f.id?.stringValue;
         const targetUrl = f.targetUrl?.stringValue;
-        const rawFormat = f.format?.stringValue;
+        const rawFormat = f.format?.stringValue || f.type?.stringValue;
+        const rawType = f.type?.stringValue;
         if (!id || !targetUrl || !/^https?:\/\//i.test(targetUrl)) continue;
-        if (rawFormat !== 'banner' && rawFormat !== 'native') continue;
+        if (rawFormat !== 'banner' && rawFormat !== 'native' && rawFormat !== 'popunder') continue;
         const format: AdFormat = rawFormat;
+        const campaignType: AdFormat =
+          rawType === 'banner' || rawType === 'native' || rawType === 'popunder' ? rawType : format;
         const rawSize = f.bannerSize?.stringValue;
         const bannerSize: BannerSize =
-          rawSize === '728x90' || rawSize === '300x250' || rawSize === 'native'
+          rawSize === '728x90' ||
+          rawSize === '300x250' ||
+          rawSize === 'native' ||
+          rawSize === 'popunder'
             ? rawSize
             : format === 'banner'
             ? '728x90'
+            : format === 'popunder'
+            ? 'popunder'
             : 'native';
         this.data.campaigns[id] = {
           id,
@@ -211,6 +220,7 @@ class AdStore extends EventEmitter {
           advertiserCode: f.advertiserCode?.stringValue || 'KA-NETWORK',
           title: f.title?.stringValue || 'Promosi KielAds',
           format,
+          type: campaignType,
           targetUrl,
           imageUrl: f.imageUrl?.stringValue || '',
           description: f.description?.stringValue || '',
@@ -295,8 +305,8 @@ class AdStore extends EventEmitter {
     );
     if (allActive.length === 0) return null;
 
-    if (zone === 'banner' || zone === 'native') {
-      const matching = allActive.filter((c) => c.format === zone);
+    if (zone === 'banner' || zone === 'native' || zone === 'popunder') {
+      const matching = allActive.filter((c) => c.format === zone || c.type === zone);
       if (matching.length === 0) return null;
       return matching[Math.floor(Math.random() * matching.length)];
     }
