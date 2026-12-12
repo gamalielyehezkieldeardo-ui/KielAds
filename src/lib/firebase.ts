@@ -48,8 +48,14 @@ export function handleFirestoreError(
   operationType: OperationType,
   path: string | null
 ): never {
+  const errMessage = error instanceof Error ? error.message : String(error);
+  let friendly = errMessage;
+  if (errMessage.includes('Missing or insufficient permissions') || errMessage.includes('permission-denied')) {
+    friendly = 'Gagal menyimpan ke Firestore karena Aturan Keamanan (Firestore Rules) menolak izin akses. Pastikan file /firestore.rules di proyek Anda telah diperbarui sesuai petunjuk.';
+  }
+
   const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
+    error: friendly,
     authInfo: {
       userId: auth.currentUser?.uid,
       email: auth.currentUser?.email,
@@ -66,7 +72,7 @@ export function handleFirestoreError(
     path,
   };
   console.error('Firestore Error: ', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
+  throw new Error(friendly);
 }
 
 export async function checkFirebaseConnection(): Promise<{
